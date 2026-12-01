@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "operations": [
+    {
+      "id": "OP-DISM-COMPONENT-CLEANUP",
+      "category": "windows_component",
+      "title": "DISM 组件清理",
+      "command": "Dism.exe /Online /Cleanup-Image /StartComponentCleanup",
+      "explain": "使用 Windows 官方组件服务清理 WinSxS 中的旧组件，不直接删除 WinSxS。",
+      "estimated": "2–4 GB",
+      "duration": "通常几分钟，最长可到 30 分钟",
+      "requires_admin": true,
+      "official_route": "DISM /Online /Cleanup-Image /StartComponentCleanup",
+      "p0_actionable": false
+    },
+    {
+      "id": "OP-DISM-RESETBASE",
+      "category": "windows_component",
+      "title": "DISM ResetBase（更激进）",
+      "command": "Dism.exe /Online /Cleanup-Image /StartComponentCleanup /ResetBase",
+      "explain": "清理后无法卸载已安装更新；P0 只说明，不执行。",
+      "estimated": "额外 1–3 GB",
+      "duration": "15–40 分钟",
+      "requires_admin": true,
+      "official_route": "DISM /Online /Cleanup-Image /StartComponentCleanup /ResetBase",
+      "p0_actionable": false
+    },
+    {
+      "id": "OP-WU-CLEANUP",
+      "category": "windows_update",
+      "title": "Windows Update 缓存清理",
+      "command": "cleanmgr /sageset:1 && cleanmgr /sagerun:1",
+      "explain": "通过磁盘清理官方界面选择 Windows Update Cleanup，不直接删 SoftwareDistribution。",
+      "estimated": "1–10 GB",
+      "duration": "5–20 分钟",
+      "requires_admin": true,
+      "official_route": "cleanmgr /sageset /sagerun",
+      "p0_actionable": false
+    },
+    {
+      "id": "OP-NPM-CACHE",
+      "category": "package_manager",
+      "title": "npm 缓存清理",
+      "command": "npm cache clean --force",
+      "explain": "使用 npm 官方命令清理缓存。",
+      "estimated": "数百 MB–数 GB",
+      "duration": "1–5 分钟",
+      "requires_admin": false,
+      "official_route": "npm cache clean --force",
+      "p0_actionable": false
+    },
+    {
+      "id": "OP-PIP-CACHE",
+      "category": "package_manager",
+      "title": "pip 缓存清理",
+      "command": "python -m pip cache purge",
+      "explain": "使用 pip 官方命令清理下载与构建缓存。",
+      "estimated": "数百 MB–数 GB",
+      "duration": "1–5 分钟",
+      "requires_admin": false,
+      "official_route": "pip cache purge",
+      "p0_actionable": false
+    },
+    {
+      "id": "OP-SCOOP-CACHE",
+      "category": "package_manager",
+      "title": "Scoop 缓存清理",
+      "command": "scoop cache rm *",
+      "explain": "使用 Scoop 官方命令清理安装包缓存。",
+      "estimated": "数百 MB",
+      "duration": "1–3 分钟",
+      "requires_admin": false,
+      "official_route": "scoop cache rm *",
+      "p0_actionable": false
+    }
+  ]
+}

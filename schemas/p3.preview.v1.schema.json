@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cleantool.p3.preview.v1",
+  "title": "P3 official maintenance preview",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "operation",
+    "environment",
+    "free_bytes",
+    "log_path",
+    "state_path",
+    "requires_admin",
+    "can_rollback",
+    "cancel_supported",
+    "deleted_anything"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cleantool.p3.preview.v1"
+    },
+    "operation": {
+      "$ref": "#/$defs/operation"
+    },
+    "environment": {
+      "$ref": "#/$defs/environment"
+    },
+    "free_bytes": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "log_path": {
+      "type": "string"
+    },
+    "state_path": {
+      "type": "string"
+    },
+    "requires_admin": {
+      "const": true
+    },
+    "can_rollback": {
+      "const": false
+    },
+    "cancel_supported": {
+      "const": false
+    },
+    "deleted_anything": {
+      "const": false
+    },
+    "status": {
+      "const": "preview"
+    }
+  },
+  "$defs": {
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "exe_name",
+        "arguments",
+        "estimated_minutes",
+        "requires_admin",
+        "can_rollback",
+        "cancel_supported",
+        "official_only",
+        "impact"
+      ],
+      "properties": {
+        "id": {
+          "const": "DISM_START_COMPONENT_CLEANUP"
+        },
+        "title": {
+          "type": "string"
+        },
+        "exe_name": {
+          "const": "dism.exe"
+        },
+        "arguments": {
+          "const": "/Online /Cleanup-Image /StartComponentCleanup"
+        },
+        "estimated_minutes": {
+          "type": "string"
+        },
+        "requires_admin": {
+          "const": true
+        },
+        "can_rollback": {
+          "const": false
+        },
+        "cancel_supported": {
+          "const": false
+        },
+        "official_only": {
+          "const": true
+        },
+        "impact": {
+          "type": "string"
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "elevated",
+        "dism_path",
+        "can_run",
+        "reasons"
+      ],
+      "properties": {
+        "elevated": {
+          "type": "boolean"
+        },
+        "dism_path": {
+          "type": "string"
+        },
+        "can_run": {
+          "type": "boolean"
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

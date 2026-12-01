@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cleantool.p2.due.v1",
+  "title": "P2 purge-due quarantine entries",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "root",
+    "entries",
+    "count",
+    "bytes",
+    "deleted_anything"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cleantool.p2.due.v1"
+    },
+    "root": {
+      "type": "string"
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "entry_id",
+          "status"
+        ]
+      }
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "deleted_anything": {
+      "const": false
+    }
+  }
+}

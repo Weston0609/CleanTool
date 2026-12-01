@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cleantool.p322.npm_clean.v1",
+  "title": "P3.2.2 npm cache clean result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "tool_version",
+    "operation_id",
+    "status",
+    "code",
+    "message",
+    "applied",
+    "argv",
+    "node_path",
+    "npm_cli_path",
+    "cache_path",
+    "cache_exists",
+    "elevated",
+    "exit_code",
+    "duration_ms",
+    "stdout_tail",
+    "stderr_tail",
+    "stdout_truncated",
+    "stderr_truncated",
+    "timeout_seconds",
+    "external_command",
+    "deleted_anything"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cleantool.p322.npm_clean.v1"
+    },
+    "tool_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "operation_id": {
+      "const": "NPM_CACHE_CLEAN"
+    },
+    "status": {
+      "enum": [
+        "planned",
+        "completed",
+        "failed",
+        "rejected",
+        "timeout"
+      ]
+    },
+    "code": {
+      "type": "string",
+      "minLength": 1
+    },
+    "message": {
+      "type": "string"
+    },
+    "applied": {
+      "type": "boolean"
+    },
+    "argv": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "node_path": {
+      "type": "string"
+    },
+    "npm_cli_path": {
+      "type": "string"
+    },
+    "cache_path": {
+      "type": "string"
+    },
+    "cache_exists": {
+      "type": "boolean"
+    },
+    "elevated": {
+      "type": "boolean"
+    },
+    "exit_code": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "duration_ms": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "stdout_tail": {
+      "type": "string"
+    },
+    "stderr_tail": {
+      "type": "string"
+    },
+    "stdout_truncated": {
+      "type": "boolean"
+    },
+    "stderr_truncated": {
+      "type": "boolean"
+    },
+    "timeout_seconds": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "external_command": {
+      "type": "boolean"
+    },
+    "deleted_anything": {
+      "const": false
+    },
+    "started_at": {
+      "type": "string"
+    },
+    "finished_at": {
+      "type": "string"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "completed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "applied": {
+            "const": true
+          },
+          "external_command": {
+            "const": true
+          },
+          "exit_code": {
+            "const": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "planned"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "applied": {
+            "const": false
+          },
+          "external_command": {
+            "const": false
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,238 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cleantool.p2.run.v1",
+  "title": "P2 cleanup run result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "kind",
+    "status",
+    "code",
+    "message",
+    "plan_id",
+    "run_id",
+    "scan_id",
+    "scan_mode",
+    "rules_version",
+    "rules_hash",
+    "allowlist_version",
+    "allowlist_hash",
+    "started_at",
+    "finished_at",
+    "items",
+    "summary",
+    "batches",
+    "deleted_anything",
+    "bytes_released"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cleantool.p2.run.v1"
+    },
+    "kind": {
+      "enum": [
+        "quarantine",
+        "undo",
+        "restore",
+        "purge"
+      ]
+    },
+    "status": {
+      "enum": [
+        "planned",
+        "completed",
+        "partial",
+        "rejected",
+        "failed",
+        "needs_review",
+        "busy",
+        "error"
+      ]
+    },
+    "code": {
+      "type": "string"
+    },
+    "message": {
+      "type": "string"
+    },
+    "plan_id": {
+      "type": "string"
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "scan_id": {
+      "type": "string"
+    },
+    "scan_mode": {
+      "const": "p2_cleanup"
+    },
+    "rules_version": {
+      "type": "string"
+    },
+    "rules_hash": {
+      "type": "string"
+    },
+    "allowlist_version": {
+      "type": "string"
+    },
+    "allowlist_hash": {
+      "type": "string"
+    },
+    "started_at": {
+      "type": "string"
+    },
+    "finished_at": {
+      "type": "string"
+    },
+    "items": {
+      "type": "array",
+      "maxItems": 2000,
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "status",
+          "batch_index"
+        ],
+        "properties": {
+          "record_id": {
+            "type": "integer"
+          },
+          "path": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "mtime_ns": {
+            "type": "integer"
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "action_class": {
+            "enum": [
+              "A",
+              "B"
+            ]
+          },
+          "app": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "batch_index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "entry_id": {
+            "type": "string"
+          },
+          "quarantine_path": {
+            "type": "string"
+          },
+          "result": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requested",
+        "unique",
+        "succeeded",
+        "rejected",
+        "failed",
+        "needs_review",
+        "skipped",
+        "bytes",
+        "batches",
+        "batch_size"
+      ],
+      "properties": {
+        "requested": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unique": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "succeeded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rejected": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "needs_review": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "batches": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "batch_size": {
+          "const": 100
+        }
+      }
+    },
+    "batches": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "deleted_anything": {
+      "type": "boolean"
+    },
+    "bytes_released": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "not": {
+              "const": "purge"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "deleted_anything": {
+            "const": false
+          }
+        }
+      }
+    }
+  ]
+}

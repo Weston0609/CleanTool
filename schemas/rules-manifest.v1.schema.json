@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cleantool.local/schemas/rules-manifest.v1.schema.json",
+  "title": "cleantool rule package manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "package",
+    "version",
+    "generated_at",
+    "source",
+    "rules_hash",
+    "files",
+    "counts"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "package": {
+      "const": "cleantool-rules"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rules_hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "files": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "red",
+        "yellow",
+        "green",
+        "operations"
+      ],
+      "properties": {
+        "red": {
+          "$ref": "#/$defs/fileName"
+        },
+        "yellow": {
+          "$ref": "#/$defs/fileName"
+        },
+        "green": {
+          "$ref": "#/$defs/fileName"
+        },
+        "operations": {
+          "$ref": "#/$defs/fileName"
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "red",
+        "yellow",
+        "green",
+        "operations"
+      ],
+      "properties": {
+        "red": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "yellow": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "green": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "operations": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "$defs": {
+    "fileName": {
+      "type": "string",
+      "pattern": "^[^/\\\\]+\\.json$",
+      "minLength": 6
+    }
+  }
+}

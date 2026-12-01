@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cleantool.local/schemas/purge.result.v1.schema.json",
+  "title": "CleanTool explicit purge result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "status",
+    "code",
+    "message",
+    "root",
+    "dry_run",
+    "batch_id",
+    "entry",
+    "target_path",
+    "bytes_to_release",
+    "bytes_released",
+    "deleted_anything",
+    "rules_version",
+    "rules_hash",
+    "rules_known"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cleantool.purge.result.v1"
+    },
+    "status": {
+      "enum": [
+        "purge_planned",
+        "purged",
+        "rejected",
+        "failed",
+        "needs_review",
+        "error"
+      ]
+    },
+    "code": {
+      "type": "string"
+    },
+    "message": {
+      "type": "string"
+    },
+    "root": {
+      "type": "string"
+    },
+    "dry_run": {
+      "type": "boolean"
+    },
+    "batch_id": {
+      "type": "string"
+    },
+    "entry": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "target_path": {
+      "type": "string"
+    },
+    "bytes_to_release": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "bytes_released": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "deleted_anything": {
+      "type": "boolean"
+    },
+    "rules_version": {
+      "type": "string"
+    },
+    "rules_hash": {
+      "type": "string"
+    },
+    "rules_known": {
+      "type": "boolean"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "deleted_anything": {
+            "const": true
+          }
+        },
+        "required": [
+          "deleted_anything"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "purged"
+          }
+        }
+      }
+    }
+  ]
+}

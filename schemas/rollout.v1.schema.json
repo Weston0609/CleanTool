@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CleanTool Offline Staged Rollout Manifest v1",
+  "type": "object",
+  "required": [
+    "schema",
+    "channel",
+    "target_version",
+    "rollout_percent",
+    "package_sha256"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "cleantool.rollout.v1"
+    },
+    "channel": {
+      "type": "string",
+      "enum": ["canary", "beta", "stable"]
+    },
+    "target_version": {
+      "type": "string",
+      "minLength": 5
+    },
+    "min_version": {
+      "type": "string",
+      "minLength": 5
+    },
+    "rollout_percent": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "package_sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "rulepack_sha256": {
+      "type": "string",
+      "pattern": "^(|sha256:[0-9a-f]{64})$"
+    },
+    "signed_required": {
+      "type": "boolean"
+    },
+    "notes": {
+      "type": "string",
+      "maxLength": 4000
+    }
+  }
+}

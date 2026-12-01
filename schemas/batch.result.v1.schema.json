@@ -1,0 +1,258 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cleantool.local/schemas/batch.result.v1.schema.json",
+  "title": "CleanTool explicit batch operation result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "kind",
+    "status",
+    "code",
+    "message",
+    "apply",
+    "dry_run",
+    "root",
+    "requested",
+    "unique",
+    "duplicates_removed",
+    "items",
+    "summary",
+    "deleted_anything",
+    "bytes_released"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cleantool.batch.result.v1"
+    },
+    "kind": {
+      "enum": [
+        "quarantine",
+        "restore",
+        "purge"
+      ]
+    },
+    "status": {
+      "enum": [
+        "planned",
+        "completed",
+        "partial",
+        "rejected",
+        "failed",
+        "busy",
+        "error"
+      ]
+    },
+    "code": {
+      "type": "string"
+    },
+    "message": {
+      "type": "string"
+    },
+    "apply": {
+      "type": "boolean"
+    },
+    "dry_run": {
+      "type": "boolean"
+    },
+    "root": {
+      "type": "string"
+    },
+    "requested": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "unique": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "duplicates_removed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "item_index",
+          "input"
+        ],
+        "properties": {
+          "item_index": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "input": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total",
+        "planned",
+        "succeeded",
+        "rejected",
+        "failed",
+        "needs_review",
+        "errors",
+        "requested_bytes",
+        "bytes_planned",
+        "bytes_moved",
+        "bytes_restored",
+        "bytes_released",
+        "rules_unknown"
+      ],
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "planned": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "succeeded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rejected": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "needs_review": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "errors": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "requested_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bytes_planned": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bytes_moved": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bytes_restored": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bytes_released": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rules_unknown": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "deleted_anything": {
+      "type": "boolean"
+    },
+    "bytes_released": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "planned"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "dry_run": {
+            "const": true
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "completed"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "dry_run": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "deleted_anything": {
+            "const": true
+          }
+        },
+        "required": [
+          "deleted_anything"
+        ]
+      },
+      "then": {
+        "properties": {
+          "kind": {
+            "const": "purge"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "quarantine",
+              "restore"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "deleted_anything": {
+            "const": false
+          },
+          "bytes_released": {
+            "const": 0
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cleantool.local/schemas/operations.v1.schema.json",
+  "title": "cleantool official operations file",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "operations"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "operations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/operation"
+      }
+    }
+  },
+  "$defs": {
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "category",
+        "title",
+        "command",
+        "explain",
+        "estimated",
+        "duration",
+        "requires_admin",
+        "official_route",
+        "p0_actionable"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1
+        },
+        "explain": {
+          "type": "string",
+          "minLength": 1
+        },
+        "estimated": {
+          "type": "string",
+          "minLength": 1
+        },
+        "duration": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requires_admin": {
+          "type": "boolean"
+        },
+        "official_route": {
+          "type": "string",
+          "minLength": 1
+        },
+        "p0_actionable": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

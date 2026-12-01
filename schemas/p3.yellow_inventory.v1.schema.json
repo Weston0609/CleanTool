@@ -1,0 +1,302 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cleantool.p3.yellow_inventory.v1",
+  "title": "CleanTool P3.2.0 read-only yellow inventory",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "scan_id",
+    "status",
+    "coverage",
+    "started_at",
+    "finished_at",
+    "duration_ms",
+    "tool_version",
+    "rules_version",
+    "rules_hash",
+    "max_seconds",
+    "max_files",
+    "yellow_rules",
+    "items",
+    "totals",
+    "routes",
+    "errors",
+    "deleted_anything"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cleantool.p3.yellow_inventory.v1"
+    },
+    "scan_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "status": {
+      "enum": [
+        "complete",
+        "partial",
+        "cancelled",
+        "timeout",
+        "error"
+      ]
+    },
+    "coverage": {
+      "enum": [
+        "complete",
+        "partial"
+      ]
+    },
+    "started_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "finished_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "duration_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "tool_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rules_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rules_hash": {
+      "type": "string",
+      "minLength": 1
+    },
+    "max_seconds": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "max_files": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "yellow_rules": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    },
+    "totals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bytes",
+        "files",
+        "dirs",
+        "denied",
+        "reparse_skipped",
+        "errors",
+        "overlap_deduped"
+      ],
+      "properties": {
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dirs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "denied": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reparse_skipped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "errors": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "overlap_deduped": {
+          "const": true
+        }
+      }
+    },
+    "routes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "app_cache",
+        "official_system",
+        "package_manager",
+        "observe",
+        "unclassified"
+      ],
+      "properties": {
+        "app_cache": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "official_system": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "package_manager": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "observe": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unclassified": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "errors": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "string"
+      }
+    },
+    "deleted_anything": {
+      "const": false
+    }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_id",
+        "category",
+        "category_label",
+        "title",
+        "path",
+        "exists",
+        "is_dir",
+        "size_bytes",
+        "file_count",
+        "dir_count",
+        "denied_count",
+        "reparse_skipped",
+        "error_count",
+        "coverage",
+        "route",
+        "route_label",
+        "classified",
+        "requires_closed",
+        "blockers",
+        "observed_at",
+        "deletable",
+        "auto_select"
+      ],
+      "properties": {
+        "rule_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "type": "string"
+        },
+        "category_label": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "exists": {
+          "type": "boolean"
+        },
+        "is_dir": {
+          "type": "boolean"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "file_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dir_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "denied_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reparse_skipped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "error_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "coverage": {
+          "enum": [
+            "complete",
+            "partial",
+            "missing",
+            "blocked"
+          ]
+        },
+        "route": {
+          "enum": [
+            "app_cache",
+            "official_system",
+            "package_manager",
+            "observe"
+          ]
+        },
+        "route_label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "classified": {
+          "type": "boolean"
+        },
+        "requires_closed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "blockers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "observed_at": {
+          "type": "string",
+          "minLength": 1
+        },
+        "deletable": {
+          "const": false
+        },
+        "auto_select": {
+          "const": false
+        }
+      }
+    }
+  }
+}

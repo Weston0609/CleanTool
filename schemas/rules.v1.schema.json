@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cleantool.local/schemas/rules.v1.schema.json",
+  "title": "cleantool rules file",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "tier",
+    "rules"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "tier": {
+      "enum": [
+        "red",
+        "yellow",
+        "green"
+      ]
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/rule"
+      }
+    }
+  },
+  "$defs": {
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "tier",
+        "pattern",
+        "match",
+        "category",
+        "title",
+        "explain",
+        "why",
+        "auto_select",
+        "deletable",
+        "requires_admin",
+        "requires_closed",
+        "source",
+        "confidence",
+        "official_only",
+        "official_route",
+        "p0_actionable",
+        "excludes"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+        },
+        "tier": {
+          "enum": [
+            "red",
+            "yellow",
+            "green"
+          ]
+        },
+        "pattern": {
+          "type": "string",
+          "minLength": 1
+        },
+        "match": {
+          "enum": [
+            "exact",
+            "subtree",
+            "glob",
+            "glob_subtree"
+          ]
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "explain": {
+          "type": "string",
+          "minLength": 1
+        },
+        "why": {
+          "type": "string",
+          "minLength": 1
+        },
+        "auto_select": {
+          "type": "boolean"
+        },
+        "deletable": {
+          "type": "boolean"
+        },
+        "requires_admin": {
+          "type": "boolean"
+        },
+        "requires_closed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "source": {
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "high",
+            "medium"
+          ]
+        },
+        "official_only": {
+          "type": "boolean"
+        },
+        "official_route": {
+          "type": "string"
+        },
+        "p0_actionable": {
+          "type": "boolean"
+        },
+        "excludes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

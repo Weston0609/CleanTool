@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cleantool.local/schemas/quarantine.v1.1.schema.json",
+  "title": "CleanTool quarantine manifest v1.1",
+  "description": "P1.4b same-volume quarantine batch manifest. Adds rule/tool audit fields, aborted and purged states; deleted_anything=true is only valid when a purged entry exists.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "batch_id",
+    "created_at",
+    "updated_at",
+    "quarantine_root",
+    "entries",
+    "deleted_anything"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cleantool.quarantine.v1.1"
+    },
+    "batch_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "created_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "updated_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "quarantine_root": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rules_version": {
+      "type": "string"
+    },
+    "rules_hash": {
+      "type": "string",
+      "pattern": "^(sha256:)?[0-9a-f]{64}$"
+    },
+    "tool_version": {
+      "type": "string"
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "deleted_anything": {
+      "type": "boolean"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "deleted_anything": {
+            "const": true
+          }
+        },
+        "required": [
+          "deleted_anything"
+        ]
+      },
+      "then": {
+        "properties": {
+          "entries": {
+            "contains": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "const": "purged"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entry_id",
+        "batch_id",
+        "original_path",
+        "quarantine_path",
+        "size",
+        "mtime_ns",
+        "sha256",
+        "tier",
+        "rule_id",
+        "category_id",
+        "status",
+        "created_at",
+        "updated_at",
+        "moved_at",
+        "restored_at",
+        "restored_path",
+        "purged_at",
+        "confirmed_at",
+        "error"
+      ],
+      "properties": {
+        "entry_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "batch_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "original_path": {
+          "type": "string",
+          "minLength": 3
+        },
+        "quarantine_path": {
+          "type": "string",
+          "minLength": 3
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mtime_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "tier": {
+          "const": "green"
+        },
+        "rule_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "quarantined",
+            "aborted",
+            "purged",
+            "restored",
+            "failed",
+            "needs_review"
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "minLength": 1
+        },
+        "updated_at": {
+          "type": "string",
+          "minLength": 1
+        },
+        "moved_at": {
+          "type": "string"
+        },
+        "restored_at": {
+          "type": "string"
+        },
+        "restored_path": {
+          "type": "string"
+        },
+        "purged_at": {
+          "type": "string"
+        },
+        "confirmed_at": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

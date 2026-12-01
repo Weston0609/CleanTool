@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cleantool.p323.state.v1",
+  "title": "P3.2.3 Delivery Optimization state snapshot",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "state",
+    "running",
+    "can_start",
+    "operation",
+    "last",
+    "log_path",
+    "deleted_anything"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cleantool.p323.state.v1"
+    },
+    "state": {
+      "enum": [
+        "idle",
+        "starting",
+        "running",
+        "completed",
+        "failed",
+        "cancelled",
+        "unknown"
+      ]
+    },
+    "running": {
+      "type": "boolean"
+    },
+    "can_start": {
+      "type": "boolean"
+    },
+    "operation": {
+      "type": "object"
+    },
+    "last": {
+      "type": "object"
+    },
+    "log_path": {
+      "type": "string"
+    },
+    "deleted_anything": {
+      "const": false
+    }
+  }
+}

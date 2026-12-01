@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cleantool.local/schemas/quarantine.v1.schema.json",
+  "title": "CleanTool quarantine manifest v1",
+  "description": "P1.4a same-volume quarantine batch manifest. A move preserves bytes; there is no purge/delete field.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "batch_id",
+    "created_at",
+    "updated_at",
+    "quarantine_root",
+    "entries",
+    "deleted_anything"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cleantool.quarantine.v1"
+    },
+    "batch_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "created_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "updated_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "quarantine_root": {
+      "type": "string",
+      "minLength": 1
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "deleted_anything": {
+      "const": false
+    }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entry_id",
+        "batch_id",
+        "original_path",
+        "quarantine_path",
+        "size",
+        "mtime_ns",
+        "sha256",
+        "tier",
+        "rule_id",
+        "category_id",
+        "status",
+        "created_at",
+        "updated_at",
+        "moved_at",
+        "restored_at",
+        "restored_path",
+        "error"
+      ],
+      "properties": {
+        "entry_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "batch_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "original_path": {
+          "type": "string",
+          "minLength": 3
+        },
+        "quarantine_path": {
+          "type": "string",
+          "minLength": 3
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mtime_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "tier": {
+          "const": "green"
+        },
+        "rule_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "quarantined",
+            "restored",
+            "failed",
+            "needs_review"
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "minLength": 1
+        },
+        "updated_at": {
+          "type": "string",
+          "minLength": 1
+        },
+        "moved_at": {
+          "type": "string"
+        },
+        "restored_at": {
+          "type": "string"
+        },
+        "restored_path": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

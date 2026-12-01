@@ -1,0 +1,108 @@
+name: Build & Release CleanTool
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Release channel for latest.json"
+        required: true
+        default: "stable"
+        type: choice
+        options:
+          - stable
+          - beta
+          - canary
+      notes:
+        description: "Release notes written into latest.json"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-release:
+    runs-on: windows-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.6"
+
+      - name: Run full unit test suite & selfcheck
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tests
+          python main.py selfcheck
+
+      - name: Build CleanTool.exe portable release package
+        shell: pwsh
+        env:
+          CLEANTOOL_SIGN_PFX_B64: ${{ secrets.CLEANTOOL_SIGN_PFX_B64 }}
+          CLEANTOOL_SIGN_PASSWORD: ${{ secrets.CLEANTOOL_SIGN_PASSWORD }}
+        run: |
+          $tag = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { "dev-$($env:GITHUB_SHA.Substring(0, 7))" }
+          $channel = if ("${{ inputs.channel }}") { "${{ inputs.channel }}" } else { "stable" }
+          $ver = python -c "from cleantool.version import TOOL_VERSION; print(TOOL_VERSION)"
+          $zipName = "CleanTool-$ver-embed-win64.zip"
+          $repoUrl = "https://github.com/$env:GITHUB_REPOSITORY"
+          $downloadUrl = "$repoUrl/releases/download/$tag/$zipName"
+          $releasePageUrl = "$repoUrl/releases/tag/$tag"
+          $notes = if ("${{ inputs.notes }}") { "${{ inputs.notes }}" } else { "CleanTool $ver 开源便携版（双击 CleanTool.exe 即可使用）" }
+
+          $buildArgs = @(
+            "tools/build_embeddable.py",
+            "--release",
+            "--channel", $channel,
+            "--download-url", $downloadUrl,
+            "--release-page-url", $releasePageUrl,
+            "--notes", $notes
+          )
+
+          $tmpPfx = $null
+          try {
+            if ($env:CLEANTOOL_SIGN_PFX_B64) {
+              $tmpPfx = Join-Path $env:RUNNER_TEMP "cleantool-signing.pfx"
+              [IO.File]::WriteAllBytes($tmpPfx, [Convert]::FromBase64String($env:CLEANTOOL_SIGN_PFX_B64))
+              $buildArgs += @("--sign", "--pfx", $tmpPfx)
+            }
+            python @buildArgs
+          } finally {
+            if ($tmpPfx -and (Test-Path -LiteralPath $tmpPfx)) {
+              Remove-Item -LiteralPath $tmpPfx -Force
+            }
+          }
+
+          $pkgDir = "release/CleanTool-$ver-embed-win64"
+          python main.py verify-install --dir $pkgDir
+          python main.py check-update --source "release/latest.json" --channel $channel
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cleantool-win64-release
+          path: |
+            release/CleanTool-*-embed-win64.zip
+            release/CleanTool-*-embed-win64.zip.sha256
+            release/CleanTool-*-embed-win64/SHA256SUMS.txt
+            release/latest.json
+
+      - name: Publish GitHub Release (on v* tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release/CleanTool-*-embed-win64.zip
+            release/CleanTool-*-embed-win64.zip.sha256
+            release/CleanTool-*-embed-win64/SHA256SUMS.txt
+            release/latest.json

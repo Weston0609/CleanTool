@@ -1,0 +1,65 @@
+{
+  "schema": "cleantool.p3.yellow_allowlist.v1",
+  "version": "p3-yellow-3",
+  "policy_id": "p3-yellow-cache",
+  "policy_version": "3",
+  "rules_version": "p1.2-catalog-1",
+  "rules_hash": "sha256:edcfce6e185443560d9db4236631aab8e6ec1787f545f94e0553cdcd09968a7c",
+  "entries": [
+    {
+      "rule_id": "YELLOW-CHROME-AI-1",
+      "action_class": "yellow_app_cache",
+      "rule_fingerprint": "sha256:a105a9ff222f4b6766b378e8661b62f9d395db505423fd986d8ddb89852c908d",
+      "requires_closed": [
+        "chrome.exe"
+      ],
+      "note": "Chrome 端侧 AI 模型缓存；关闭 Chrome 后隔离，删除后可能重新下载"
+    },
+    {
+      "rule_id": "YELLOW-CHROME-AI-2",
+      "action_class": "yellow_app_cache",
+      "rule_fingerprint": "sha256:5c5c5d8d0b558344a814f2ff4122dcaa22aab9a8db88b9758f05f7535f0a6a5f",
+      "requires_closed": [
+        "chrome.exe"
+      ],
+      "note": "Chrome 端侧 AI 模型缓存；关闭 Chrome 后隔离，删除后可能重新下载"
+    },
+    {
+      "rule_id": "YELLOW-CHROME-AI-3",
+      "action_class": "yellow_app_cache",
+      "rule_fingerprint": "sha256:906aeff4b54cf2b133fb29fc688fb91b1e7a4ad93e945a8f9631ecf335eb9473",
+      "requires_closed": [
+        "chrome.exe"
+      ],
+      "note": "Chrome 端侧 AI 模型缓存；关闭 Chrome 后隔离，删除后可能重新下载"
+    },
+    {
+      "rule_id": "YELLOW-VSCODE-CACHEDDATA",
+      "action_class": "yellow_app_cache",
+      "rule_fingerprint": "sha256:45482106bf742b70f011a433654f67a585a8b34084a16f2a3644d85d5cfbca36",
+      "requires_closed": [
+        "Code.exe"
+      ],
+      "note": "VS Code CachedData；关闭 VS Code 后隔离"
+    },
+    {
+      "rule_id": "YELLOW-VSCODE-LOGS",
+      "action_class": "yellow_app_cache",
+      "rule_fingerprint": "sha256:25056e564be6c3a098908686d51cf7653646c983012c1d0d5864392d6b72c3b6",
+      "requires_closed": [
+        "Code.exe"
+      ],
+      "note": "VS Code 运行日志；关闭 VS Code 后隔离，3 天内可回档。"
+    },
+    {
+      "rule_id": "YELLOW-VSCODE-CRASHPAD",
+      "action_class": "yellow_app_cache",
+      "rule_fingerprint": "sha256:88ec9b6fb23387b7e0b61892df0d2ecf545c7fbf62ef714db95f775dcf9b6300",
+      "requires_closed": [
+        "Code.exe"
+      ],
+      "note": "VS Code 崩溃转储；关闭 VS Code 后隔离，3 天内可回档。"
+    }
+  ],
+  "allowlist_hash": "sha256:062ccd0286d3f78f6e1afa707befc4e93550fcdb5f808817611b84c266a04c1b"
+}

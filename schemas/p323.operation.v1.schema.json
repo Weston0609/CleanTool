@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cleantool.p323.operation.v1",
+  "title": "P3.2.3 Delivery Optimization operation result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "status",
+    "code",
+    "message",
+    "deleted_anything"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cleantool.p323.operation.v1"
+    },
+    "status": {
+      "enum": [
+        "started",
+        "rejected",
+        "failed"
+      ]
+    },
+    "code": {
+      "type": "string"
+    },
+    "message": {
+      "type": "string"
+    },
+    "deleted_anything": {
+      "const": false
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "operation_id": {
+      "const": "DELIVERY_OPTIMIZATION_CACHE"
+    },
+    "free_before": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "environment": {
+      "$ref": "#/$defs/environment"
+    }
+  },
+  "$defs": {
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "elevated",
+        "powershell_path",
+        "cmdlet_available",
+        "can_run",
+        "reasons"
+      ],
+      "properties": {
+        "elevated": {
+          "type": "boolean"
+        },
+        "powershell_path": {
+          "type": "string"
+        },
+        "cmdlet_available": {
+          "type": "boolean"
+        },
+        "can_run": {
+          "type": "boolean"
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

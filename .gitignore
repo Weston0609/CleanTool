@@ -1,0 +1,18 @@
+__pycache__/
+*.py[cod]
+.test-tmp/
+p1q-smoke-*/
+tests/_p1tmp/
+tests/_p24tmp/
+tests/_probe*/
+# Build & local test/acceptance outputs (may contain local paths/usernames)
+build/*
+!build/acceptance_1_6_0.cmd
+!build/gui_smoke_160.py
+!build/run_regression.sh
+!build/gen_yellow_allowlist.py
+reports/
+# Release artifacts (keep only the allowlist policy JSONs in git)
+release/*
+!release/p2_allowlist.json
+!release/p3_yellow_allowlist.json

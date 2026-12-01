@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cleantool.p2.plan.v1",
+  "title": "P2 cleanup plan",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "status",
+    "code",
+    "message",
+    "plan_id",
+    "created_at",
+    "expires_at",
+    "scan_id",
+    "scan_mode",
+    "index_path",
+    "rules_version",
+    "rules_hash",
+    "allowlist_version",
+    "allowlist_hash",
+    "apps",
+    "items",
+    "summary",
+    "deleted_anything"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cleantool.p2.plan.v1"
+    },
+    "status": {
+      "enum": [
+        "planned",
+        "rejected"
+      ]
+    },
+    "code": {
+      "type": "string"
+    },
+    "message": {
+      "type": "string"
+    },
+    "plan_id": {
+      "type": "string"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "expires_at": {
+      "type": "string"
+    },
+    "scan_id": {
+      "type": "string"
+    },
+    "scan_mode": {
+      "const": "p2_cleanup"
+    },
+    "index_path": {
+      "type": "string"
+    },
+    "rules_version": {
+      "type": "string"
+    },
+    "rules_hash": {
+      "type": "string"
+    },
+    "allowlist_version": {
+      "type": "string"
+    },
+    "allowlist_hash": {
+      "type": "string"
+    },
+    "apps": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "items": {
+      "type": "array",
+      "maxItems": 2000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "record_id",
+          "path",
+          "size",
+          "mtime_ns",
+          "rule_id",
+          "action_class",
+          "app",
+          "status"
+        ],
+        "properties": {
+          "record_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "mtime_ns": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rule_id": {
+            "type": "string",
+            "pattern": "^GREEN-"
+          },
+          "action_class": {
+            "enum": [
+              "A",
+              "B"
+            ]
+          },
+          "app": {
+            "type": "string"
+          },
+          "status": {
+            "const": "planned"
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "count",
+        "bytes",
+        "a_count",
+        "b_count",
+        "batches",
+        "batch_size"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "a_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "b_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "batches": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "batch_size": {
+          "const": 100
+        }
+      }
+    },
+    "deleted_anything": {
+      "const": false
+    }
+  }
+}

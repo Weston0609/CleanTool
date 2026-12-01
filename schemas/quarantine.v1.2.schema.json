@@ -1,0 +1,263 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cleantool.local/schemas/quarantine.v1.2.schema.json",
+  "title": "CleanTool quarantine manifest v1.2 (P3.2.1 yellow policy)",
+  "description": "Yellow application-cache quarantine. The policy allowlist is frozen separately; v1.2 batches never mix with green v1.1 batches and are invisible to older readers.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "batch_id",
+    "created_at",
+    "updated_at",
+    "quarantine_root",
+    "rules_version",
+    "rules_hash",
+    "tool_version",
+    "tier",
+    "policy_id",
+    "policy_version",
+    "allowlist_version",
+    "allowlist_hash",
+    "entries",
+    "deleted_anything"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cleantool.quarantine.v1.2"
+    },
+    "batch_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "created_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "updated_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "quarantine_root": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rules_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rules_hash": {
+      "type": "string",
+      "pattern": "^(sha256:)?[0-9a-f]{64}$"
+    },
+    "tool_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tier": {
+      "const": "yellow"
+    },
+    "policy_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "policy_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "allowlist_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "allowlist_hash": {
+      "type": "string",
+      "pattern": "^(sha256:)?[0-9a-f]{64}$"
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "deleted_anything": {
+      "type": "boolean"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "deleted_anything": {
+            "const": true
+          }
+        },
+        "required": [
+          "deleted_anything"
+        ]
+      },
+      "then": {
+        "properties": {
+          "entries": {
+            "contains": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "const": "purged"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entry_id",
+        "batch_id",
+        "original_path",
+        "quarantine_path",
+        "size",
+        "mtime_ns",
+        "sha256",
+        "tier",
+        "rule_id",
+        "category_id",
+        "status",
+        "created_at",
+        "updated_at",
+        "moved_at",
+        "restored_at",
+        "restored_path",
+        "purged_at",
+        "confirmed_at",
+        "error",
+        "policy_id",
+        "action_class",
+        "app_closed_check"
+      ],
+      "properties": {
+        "entry_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "batch_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "original_path": {
+          "type": "string",
+          "minLength": 3
+        },
+        "quarantine_path": {
+          "type": "string",
+          "minLength": 3
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mtime_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "tier": {
+          "const": "yellow"
+        },
+        "rule_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "quarantined",
+            "aborted",
+            "purged",
+            "restored",
+            "failed",
+            "needs_review"
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "minLength": 1
+        },
+        "updated_at": {
+          "type": "string",
+          "minLength": 1
+        },
+        "moved_at": {
+          "type": "string"
+        },
+        "restored_at": {
+          "type": "string"
+        },
+        "restored_path": {
+          "type": "string"
+        },
+        "purged_at": {
+          "type": "string"
+        },
+        "confirmed_at": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "policy_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "action_class": {
+          "type": "string",
+          "minLength": 1
+        },
+        "app_closed_check": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "checked_at",
+            "process_names",
+            "method"
+          ],
+          "properties": {
+            "state": {
+              "const": "closed"
+            },
+            "checked_at": {
+              "type": "string",
+              "minLength": 1
+            },
+            "process_names": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "method": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

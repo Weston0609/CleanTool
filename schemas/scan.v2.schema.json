@@ -1,0 +1,611 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cleantool.local/schemas/scan.v2.schema.json",
+  "title": "CleanTool scan v2 (read-only)",
+  "description": "P1.0 read-only candidate scan summary. No deletion is represented by this document.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "scan_id",
+    "mode",
+    "status",
+    "coverage",
+    "deleted_anything",
+    "rules_version",
+    "rules_hash",
+    "tool_version",
+    "started_at",
+    "finished_at",
+    "duration_s",
+    "drive",
+    "scan",
+    "totals",
+    "facets",
+    "by_tier",
+    "categories",
+    "index",
+    "top",
+    "errors"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cleantool.scan.v2"
+    },
+    "scan_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mode": {
+      "enum": [
+        "candidate",
+        "occupancy"
+      ]
+    },
+    "status": {
+      "enum": [
+        "complete",
+        "cancelled",
+        "timeout",
+        "partial",
+        "error"
+      ]
+    },
+    "coverage": {
+      "enum": [
+        "complete",
+        "partial"
+      ]
+    },
+    "deleted_anything": {
+      "const": false
+    },
+    "rules_version": {
+      "type": "string"
+    },
+    "rules_hash": {
+      "type": "string"
+    },
+    "tool_version": {
+      "type": "string"
+    },
+    "started_at": {
+      "type": "string"
+    },
+    "finished_at": {
+      "type": "string"
+    },
+    "duration_s": {
+      "type": "number",
+      "minimum": 0
+    },
+    "drive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "total",
+        "used",
+        "free"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "used": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "free": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "scan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_seconds",
+        "max_files",
+        "truncated",
+        "cancelled"
+      ],
+      "properties": {
+        "max_seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "max_files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "cancelled": {
+          "type": "boolean"
+        }
+      }
+    },
+    "totals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "files",
+        "dirs",
+        "bytes",
+        "candidate_files",
+        "candidate_bytes",
+        "denied_files",
+        "denied_dirs",
+        "errors",
+        "reparse_skipped"
+      ],
+      "properties": {
+        "files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dirs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "candidate_files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "candidate_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "denied_files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "denied_dirs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "errors": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reparse_skipped": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "facets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tier",
+        "status"
+      ],
+      "properties": {
+        "tier": {
+          "$ref": "#/$defs/tierCounts"
+        },
+        "status": {
+          "$ref": "#/$defs/statusCounts"
+        }
+      }
+    },
+    "by_tier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "red",
+        "yellow",
+        "green",
+        "unknown"
+      ],
+      "properties": {
+        "red": {
+          "$ref": "#/$defs/tierTotals"
+        },
+        "yellow": {
+          "$ref": "#/$defs/tierTotals"
+        },
+        "green": {
+          "$ref": "#/$defs/tierTotals"
+        },
+        "unknown": {
+          "$ref": "#/$defs/tierTotals"
+        }
+      }
+    },
+    "categories": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/category"
+      }
+    },
+    "index": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "path",
+            "file_rows",
+            "dir_rows",
+            "complete"
+          ],
+          "properties": {
+            "kind": {
+              "const": "sqlite"
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "file_rows": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "dir_rows": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "complete": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    },
+    "top": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidates"
+      ],
+      "properties": {
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/file"
+          }
+        }
+      }
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "tierCounts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "red",
+        "yellow",
+        "green",
+        "unknown"
+      ],
+      "properties": {
+        "red": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "yellow": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "green": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unknown": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "statusCounts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidate",
+        "protected_red",
+        "protected_yellow",
+        "unknown",
+        "skipped_denied",
+        "skipped_reparse",
+        "skipped_truncated",
+        "error"
+      ],
+      "properties": {
+        "candidate": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "protected_red": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "protected_yellow": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unknown": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped_denied": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped_reparse": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped_truncated": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "error": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "tierTotals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "files",
+        "dirs",
+        "bytes"
+      ],
+      "properties": {
+        "files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dirs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "category": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_id",
+        "tier",
+        "risk_level",
+        "risk_label",
+        "category",
+        "title",
+        "root",
+        "actionable",
+        "requires_admin",
+        "requires_closed",
+        "scanned",
+        "missing",
+        "complete",
+        "truncated",
+        "bytes",
+        "files",
+        "dirs",
+        "candidate_files",
+        "candidate_bytes",
+        "denied_files",
+        "denied_dirs",
+        "errors",
+        "reparse_skipped"
+      ],
+      "properties": {
+        "rule_id": {
+          "type": "string"
+        },
+        "tier": {
+          "enum": [
+            "red",
+            "yellow",
+            "green",
+            "unknown"
+          ]
+        },
+        "risk_level": {
+          "enum": [
+            "red",
+            "yellow",
+            "green",
+            "unknown"
+          ]
+        },
+        "risk_label": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "root": {
+          "type": "string"
+        },
+        "actionable": {
+          "type": "boolean"
+        },
+        "requires_admin": {
+          "type": "boolean"
+        },
+        "requires_closed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "scanned": {
+          "type": "boolean"
+        },
+        "missing": {
+          "type": "boolean"
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dirs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "candidate_files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "candidate_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "denied_files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "denied_dirs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "errors": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reparse_skipped": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_id",
+        "scan_id",
+        "root_id",
+        "rule_id",
+        "category_id",
+        "path",
+        "size",
+        "mtime_ns",
+        "tier",
+        "status",
+        "reason_code",
+        "reason_text",
+        "depth",
+        "is_reparse",
+        "is_dir",
+        "deletable",
+        "auto_select"
+      ],
+      "properties": {
+        "record_id": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "scan_id": {
+          "type": "string"
+        },
+        "root_id": {
+          "type": "string"
+        },
+        "rule_id": {
+          "type": "string"
+        },
+        "category_id": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mtime_ns": {
+          "type": "integer"
+        },
+        "tier": {
+          "enum": [
+            "red",
+            "yellow",
+            "green",
+            "unknown"
+          ]
+        },
+        "status": {
+          "enum": [
+            "candidate",
+            "protected_red",
+            "protected_yellow",
+            "unknown",
+            "skipped_denied",
+            "skipped_reparse",
+            "skipped_truncated",
+            "error"
+          ]
+        },
+        "reason_code": {
+          "type": "string"
+        },
+        "reason_text": {
+          "type": "string"
+        },
+        "depth": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "is_reparse": {
+          "type": "boolean"
+        },
+        "is_dir": {
+          "type": "boolean"
+        },
+        "deletable": {
+          "const": false
+        },
+        "auto_select": {
+          "const": false
+        }
+      }
+    }
+  }
+}

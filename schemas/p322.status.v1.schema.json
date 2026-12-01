@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cleantool.p322.status.v1",
+  "title": "P3.2.2 npm cache status",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "tool_version",
+    "operation_id",
+    "available",
+    "node_path",
+    "npm_cli_path",
+    "cache_path",
+    "cache_exists",
+    "elevated",
+    "argv",
+    "reasons",
+    "timeout_seconds",
+    "deleted_anything"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cleantool.p322.status.v1"
+    },
+    "tool_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "operation_id": {
+      "const": "NPM_CACHE_CLEAN"
+    },
+    "available": {
+      "type": "boolean"
+    },
+    "node_path": {
+      "type": "string"
+    },
+    "npm_cli_path": {
+      "type": "string"
+    },
+    "cache_path": {
+      "type": "string"
+    },
+    "cache_exists": {
+      "type": "boolean"
+    },
+    "elevated": {
+      "type": "boolean"
+    },
+    "argv": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "timeout_seconds": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "deleted_anything": {
+      "const": false
+    }
+  }
+}

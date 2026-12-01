@@ -1,0 +1,501 @@
+{
+  "schema": "cleantool.p2.allowlist.v1",
+  "version": "p2-release-3",
+  "created_at": "2026-11-24T00:00:00Z",
+  "rules_version": "p1.2-catalog-1",
+  "rules_hash": "sha256:edcfce6e185443560d9db4236631aab8e6ec1787f545f94e0553cdcd09968a7c",
+  "entries": [
+    {
+      "rule_id": "GREEN-AMD-DXCACHE",
+      "action_class": "A",
+      "rule_fingerprint": "sha256:4d6fe70f54d4d27cb55b5faaca69d50c9d78e8cfe4c4747a4236ae3dcf7d1ce3",
+      "note": "AMD DxCache 着色器缓存"
+    },
+    {
+      "rule_id": "GREEN-AMD-GLCACHE",
+      "action_class": "A",
+      "rule_fingerprint": "sha256:b8645285cdf88344366b11246fe83fd5c6014ebc9cd4f387c68a3ab0873dbd03",
+      "note": "AMD GLCache 着色器缓存"
+    },
+    {
+      "rule_id": "GREEN-BRAVE-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:d51b5b6720e8f47333c190d06b45860cd05419f652a2ab16606c5ada9ff38466",
+      "note": "Brave 缓存：Cache"
+    },
+    {
+      "rule_id": "GREEN-BRAVE-CODE-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:d031f8ca1bdc1b427a38991fa868b970627f7e43b4775c1116d398ddee0c9339",
+      "note": "Brave 缓存：Code Cache"
+    },
+    {
+      "rule_id": "GREEN-BRAVE-GPUCACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:f330a3feddb1a0c7cc4ee738f9e5e62a20be267bd930c7a1c5b62c2f3cac2ff2",
+      "note": "Brave 缓存：GPUCache"
+    },
+    {
+      "rule_id": "GREEN-BRAVE-GRSHADERCACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:90f618c25981279c1c9ec6c10a97568b217e391b4e0b912cc753096dbb71235d",
+      "note": "Brave 缓存：GrShaderCache"
+    },
+    {
+      "rule_id": "GREEN-BRAVE-SERVICE-WORKER-CACHESTORAGE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:636a5f1bff02e45916cf9ea9caac5ebcab5a01b9a545a184f9c8cd0efa21f466",
+      "note": "Brave 缓存：Service Worker\\CacheStorage"
+    },
+    {
+      "rule_id": "GREEN-CHROME-APPLICATION-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:b86905f5882e4a8a1bc5499c1054a479e4e492f53d90cd7c9093f97f7fc2c665",
+      "note": "Chrome 缓存：Application Cache"
+    },
+    {
+      "rule_id": "GREEN-CHROME-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:7c540d60b6633eb4f87fd9ef379d7f143475d86e67611e4351384c71bd3668db",
+      "note": "Chrome 缓存：Cache"
+    },
+    {
+      "rule_id": "GREEN-CHROME-CODE-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:1849f56b7179a7e7b83ab9f0fce0082c65b1c49e0310aaf5fb5341bfc90af5f7",
+      "note": "Chrome 缓存：Code Cache"
+    },
+    {
+      "rule_id": "GREEN-CHROME-DAWNGRAPHITECACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:ac2e42672b049b6ef1d5842856760a9643e049579be05abfca4de6f52d46a1b0",
+      "note": "Chrome 缓存：DawnGraphiteCache"
+    },
+    {
+      "rule_id": "GREEN-CHROME-DAWNWEBGPUCACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:686e8d3dfaaaad624ea7ceabb91680ea994126b95e2b3cdb799584e2a8eb7e9c",
+      "note": "Chrome 缓存：DawnWebGPUCache"
+    },
+    {
+      "rule_id": "GREEN-CHROME-GPUCACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:c84734bbbd54ddc8d98b95afd4d37024348f572d14b5f2b2e86241353a7fa828",
+      "note": "Chrome 缓存：GPUCache"
+    },
+    {
+      "rule_id": "GREEN-CHROME-GRSHADERCACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:580a78b7ba67c57e38e321a4302085b5e1ab383fac9592c3335afe885bb8d5b5",
+      "note": "Chrome 缓存：GrShaderCache"
+    },
+    {
+      "rule_id": "GREEN-CHROME-MEDIA-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:e73726850393a26f76d8fae572c6c185ea0fe8a65590f653281faab57afe91b2",
+      "note": "Chrome 缓存：Media Cache"
+    },
+    {
+      "rule_id": "GREEN-CHROME-SERVICE-WORKER-CACHESTORAGE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:392ebfad4c20cc612470c0bafee80af037d1893546bc804e8726b0c6474fdc23",
+      "note": "Chrome 缓存：Service Worker\\CacheStorage"
+    },
+    {
+      "rule_id": "GREEN-CHROME-SHADERCACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:7ff9d6a34cc874a68220c62fc93042fba6bb6008bb75f7b2d6d70cd5a077c65a",
+      "note": "Chrome 缓存：ShaderCache"
+    },
+    {
+      "rule_id": "GREEN-CRASHDUMPS",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:39371410cb35f4ce79b972fe4dc07b3d22e6a2d8b6b3b958cecd7bcc0addffd5",
+      "note": "用户崩溃转储 CrashDumps"
+    },
+    {
+      "rule_id": "GREEN-D3DSCACHE",
+      "action_class": "A",
+      "rule_fingerprint": "sha256:381f5efc5b85b0a01a1aa48fa58ff46e2fe5626a612700a3b0e4717af87a7388",
+      "note": "DirectX D3DSCache 着色器缓存"
+    },
+    {
+      "rule_id": "GREEN-DISCORD-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:6b8d9d7e752b5f14dc1d554944f3ba1229d39ebe1632b935a7cd4985367bd0c6",
+      "note": "Discord 缓存：Cache"
+    },
+    {
+      "rule_id": "GREEN-DISCORD-CODE-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:5803a43d35c22cf30f25e5d05bebc5936a92411aa0a95c0fd9ead51e775c36e2",
+      "note": "Discord 缓存：Code Cache"
+    },
+    {
+      "rule_id": "GREEN-DISCORD-GPUCACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:29bafcd95d74a6b04a62376c443ae602f7e8be6e7e6869e51efbcee688ee1df8",
+      "note": "Discord 缓存：GPUCache"
+    },
+    {
+      "rule_id": "GREEN-DISCORD-SERVICE-WORKER-CACHESTORAGE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:c70a8a3c0753f51e5e748d9b018527f2f55fb76e1f381155eccf478683aca112",
+      "note": "Discord 缓存：Service Worker\\CacheStorage"
+    },
+    {
+      "rule_id": "GREEN-EDGE-APPLICATION-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:82b533239578e8105ca0336c3321ea205b65ff464b36476b532ce17ab68d573a",
+      "note": "Edge 缓存：Application Cache"
+    },
+    {
+      "rule_id": "GREEN-EDGE-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:7579576fb43a333538e79941856a25ee68f689e19742bf1169873b96cccadea9",
+      "note": "Edge 缓存：Cache"
+    },
+    {
+      "rule_id": "GREEN-EDGE-CODE-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:1739e2e0a2f4ee111cdc5523e25c88e50c086cb36e9c0b4d5f64fefddc7b2a27",
+      "note": "Edge 缓存：Code Cache"
+    },
+    {
+      "rule_id": "GREEN-EDGE-DAWNGRAPHITECACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:c9bb48fe00002b42d0f9eb3ed8faef809c0adf2a7925e107651f7a69c4f37eba",
+      "note": "Edge 缓存：DawnGraphiteCache"
+    },
+    {
+      "rule_id": "GREEN-EDGE-DAWNWEBGPUCACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:66862153c8a3b6bb42db7024c8e9dd00500026239251de349022054df513b38c",
+      "note": "Edge 缓存：DawnWebGPUCache"
+    },
+    {
+      "rule_id": "GREEN-EDGE-GPUCACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:694f9abb571816dc7ab37cbaf2f3573b634aac4aade0b0aeb44847bd9b5ad9b9",
+      "note": "Edge 缓存：GPUCache"
+    },
+    {
+      "rule_id": "GREEN-EDGE-GRSHADERCACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:ccac8e98aa21996028b05bc7ab648e00fb89f0434fd23da1207d8d3b55faea4d",
+      "note": "Edge 缓存：GrShaderCache"
+    },
+    {
+      "rule_id": "GREEN-EDGE-MEDIA-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:798490b747e0b1c444ea044687f055a767e9afa87daac612ffe55c6c6da29e76",
+      "note": "Edge 缓存：Media Cache"
+    },
+    {
+      "rule_id": "GREEN-EDGE-SERVICE-WORKER-CACHESTORAGE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:f1670c25739f6992be5f7a9d7b753d13e04e11f6c9641e023d3f6ee9f25c0263",
+      "note": "Edge 缓存：Service Worker\\CacheStorage"
+    },
+    {
+      "rule_id": "GREEN-EDGE-SHADERCACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:d3bdbc3e6f748f568a33a03083b9d00943f2fb217df8fba786aec82376305f17",
+      "note": "Edge 缓存：ShaderCache"
+    },
+    {
+      "rule_id": "GREEN-FIGMA-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:c9b8e0e553b5b04f8d45886bb498390089740aca4cd59158a06cda6d09147660",
+      "note": "Figma 缓存：Cache"
+    },
+    {
+      "rule_id": "GREEN-FIGMA-CODE-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:ce99336ad93eb43795acf4f60088095949a7cb68969df80bea3d1b7848204355",
+      "note": "Figma 缓存：Code Cache"
+    },
+    {
+      "rule_id": "GREEN-FIREFOX-CACHE2",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:4de458d6bf4f7798a6484115f717425cedb039ecdbc298c8ef0387033d928c40",
+      "note": "Firefox 缓存 cache2"
+    },
+    {
+      "rule_id": "GREEN-FIREFOX-SHADER-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:9abdce0f878834624aab2bf2ed793f6e6b5b8eb7c4e13140c2da906d4ff968de",
+      "note": "Firefox 着色器缓存 shader-cache"
+    },
+    {
+      "rule_id": "GREEN-FIREFOX-STARTUPCACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:fd1040f7216293663b56a1cf8e35e0858e93cb6156da72c83ebd5d1593369677",
+      "note": "Firefox 启动缓存 startupCache"
+    },
+    {
+      "rule_id": "GREEN-ICONCACHE",
+      "action_class": "A",
+      "rule_fingerprint": "sha256:9145fdc0c84a649ed87d4d3f2d21dca05f89050bdedd2e82808829d945c7b203",
+      "note": "图标缓存 iconcache_*.db"
+    },
+    {
+      "rule_id": "GREEN-INETCACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:4e4e7ba253435040d876c2e0e9de36a938cb2daddbe7648e2fbd5a86a2f16b3d",
+      "note": "IE/系统网络缓存 INetCache"
+    },
+    {
+      "rule_id": "GREEN-INTEL-SHADER",
+      "action_class": "A",
+      "rule_fingerprint": "sha256:e15ee5fe43aae9f2d29a84cd8e275cba008163441e83f66591a2d7c8ab51b6ed",
+      "note": "Intel 着色器缓存"
+    },
+    {
+      "rule_id": "GREEN-NOTION-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:1a7b81d4f22e8f3802e950ac7caf9fb4ceb77b28537f8c30e4345a52f1b4d643",
+      "note": "Notion 缓存：Cache"
+    },
+    {
+      "rule_id": "GREEN-NOTION-CODE-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:ba32ff03ce701aef63e31e7d0eeafb2b0c1dbbad06772f65e8ef7d3597532b3e",
+      "note": "Notion 缓存：Code Cache"
+    },
+    {
+      "rule_id": "GREEN-NOTION-GPUCACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:854d0ab5a91a3ce852920d089ea6fc13ab169695af4a459008f8c196796e5789",
+      "note": "Notion 缓存：GPUCache"
+    },
+    {
+      "rule_id": "GREEN-NOTION-SERVICE-WORKER-CACHESTORAGE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:da294d512978fe257bbda04cf4bf8eedf02505f44558e80e9cd5ea48c82e0509",
+      "note": "Notion 缓存：Service Worker\\CacheStorage"
+    },
+    {
+      "rule_id": "GREEN-NVIDIA-COMPUTE",
+      "action_class": "A",
+      "rule_fingerprint": "sha256:e23cb1910ebe884219bf84c2bc61189b054bb19f70a4e01e027c1bcf481c7fbe",
+      "note": "NVIDIA ComputeCache 计算缓存"
+    },
+    {
+      "rule_id": "GREEN-NVIDIA-DXCACHE",
+      "action_class": "A",
+      "rule_fingerprint": "sha256:e68e8556ff7d0532ea02b231d266f6b80c99447492ac7e24439b9fbf959626f5",
+      "note": "NVIDIA DXCache 着色器缓存"
+    },
+    {
+      "rule_id": "GREEN-NVIDIA-GLCACHE",
+      "action_class": "A",
+      "rule_fingerprint": "sha256:cd99650b43d07d1bace59ed45424631f4f82a41746c6075675b0881b82fc9f09",
+      "note": "NVIDIA GLCache 着色器缓存"
+    },
+    {
+      "rule_id": "GREEN-OBSIDIAN-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:a889b6ef37f779d852e503138029b0a1461e7e22e4a7437c3bf072d460c4436f",
+      "note": "Obsidian 缓存：Cache"
+    },
+    {
+      "rule_id": "GREEN-OBSIDIAN-CODE-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:61154d96551e98bfbe169e72684dee1be06af22a5058da72bb537eb970ce96d7",
+      "note": "Obsidian 缓存：Code Cache"
+    },
+    {
+      "rule_id": "GREEN-OPERA-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:6ca782f715a9614570dc74ec5cf6cdb4cdc9d9988a8e1c93e3c64007245920ba",
+      "note": "Opera 缓存：Cache"
+    },
+    {
+      "rule_id": "GREEN-OPERA-CODE-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:3572a30525330091380008ea7487afd93908ecc90c2e812d6c6a067adb8c0ea4",
+      "note": "Opera 缓存：Code Cache"
+    },
+    {
+      "rule_id": "GREEN-OPERA-GPUCACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:658c47997c8ca7deec3ab3d969b171f2bc228514f49c1a32858d444a0cc263e1",
+      "note": "Opera 缓存：GPUCache"
+    },
+    {
+      "rule_id": "GREEN-OPERA-LOCAL-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:843b45a6cf1154f7c0eb204959a14715f5512eae2f6c481b756b01e985f29310",
+      "note": "Opera（Local） 缓存：Cache"
+    },
+    {
+      "rule_id": "GREEN-OPERA-LOCAL-CODE-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:7d2691fb1afa3a5cd54389ce86a1bbd9cf5758eab00606fdbf9975449f688aae",
+      "note": "Opera（Local） 缓存：Code Cache"
+    },
+    {
+      "rule_id": "GREEN-OPERA-LOCAL-GPUCACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:f8547c7c07f751fadd0938c8ce2dc8b719ff4561ea3ba2104bb5ee84ab3544b5",
+      "note": "Opera（Local） 缓存：GPUCache"
+    },
+    {
+      "rule_id": "GREEN-OPERA-LOCAL-SERVICE-WORKER-CACHESTORAGE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:617002b198883aa298d4f1611226fe4e68517975d004d24e4e3a3f49e326f9fd",
+      "note": "Opera（Local） 缓存：Service Worker\\CacheStorage"
+    },
+    {
+      "rule_id": "GREEN-OPERA-SERVICE-WORKER-CACHESTORAGE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:6f725e11d9fefe5f1f0cd13ebb8ff50550247b7e6c2db74313b9b600118bf840",
+      "note": "Opera 缓存：Service Worker\\CacheStorage"
+    },
+    {
+      "rule_id": "GREEN-POSTMAN-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:235333c3da89d78e64722e2337527c638de27e6d7de9ebf9c91c0b5385d4bf50",
+      "note": "Postman 缓存：Cache"
+    },
+    {
+      "rule_id": "GREEN-POSTMAN-CODE-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:d40d4fe3aac0e9be35a92b4f90471a2438441ef2bbeac1e63130f90a6af122a0",
+      "note": "Postman 缓存：Code Cache"
+    },
+    {
+      "rule_id": "GREEN-POSTMAN-GPUCACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:b15fea0d1fc69558df894761f88942654c65648e63a420e1be0b468e1efa5aaf",
+      "note": "Postman 缓存：GPUCache"
+    },
+    {
+      "rule_id": "GREEN-POSTMAN-SERVICE-WORKER-CACHESTORAGE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:80c43f58432112f091d6b7399aca0cd791b486d4483b5ce6fa434262bcf99c52",
+      "note": "Postman 缓存：Service Worker\\CacheStorage"
+    },
+    {
+      "rule_id": "GREEN-SLACK-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:61ea367433c31236e6d32ecaacd4a9459db7b77c942450fd6228bf1e065c8670",
+      "note": "Slack 缓存：Cache"
+    },
+    {
+      "rule_id": "GREEN-SLACK-CODE-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:e4334a2a3f711db6cadfb09373efc34c52c3dc2c3422aa2b7944cfa7af57cbff",
+      "note": "Slack 缓存：Code Cache"
+    },
+    {
+      "rule_id": "GREEN-SLACK-GPUCACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:8d09109a11f53fe079370fb8168688bf7f1bbb2c03a5648eeffcf4eb3603685d",
+      "note": "Slack 缓存：GPUCache"
+    },
+    {
+      "rule_id": "GREEN-SLACK-SERVICE-WORKER-CACHESTORAGE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:6c720a55cb730b863414c834d147b2f6b6f0e4010eef89edc2f9ddc87135db55",
+      "note": "Slack 缓存：Service Worker\\CacheStorage"
+    },
+    {
+      "rule_id": "GREEN-TEAMS-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:852877f58af4b2fa5a7628405165e321a17a0b59a8a0b1f9abaab1bb24a0c716",
+      "note": "Teams 缓存：Cache"
+    },
+    {
+      "rule_id": "GREEN-TEAMS-CODE-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:53788fdd34712c0a803074edf3eb6a2189c89b335bd3dca70672e9ec941acc44",
+      "note": "Teams 缓存：Code Cache"
+    },
+    {
+      "rule_id": "GREEN-TEAMS-GPUCACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:8a3f521df96ffb443cdc22cbbf26285211126a1f1fec2f181594a556eb2a550b",
+      "note": "Teams 缓存：GPUCache"
+    },
+    {
+      "rule_id": "GREEN-TEAMS-SERVICE-WORKER-CACHESTORAGE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:98f0a3c2437b23442f1b0b130985213e9214ea8f5c7b094ff15757b0b637e672",
+      "note": "Teams 缓存：Service Worker\\CacheStorage"
+    },
+    {
+      "rule_id": "GREEN-THUMBCACHE",
+      "action_class": "A",
+      "rule_fingerprint": "sha256:13c0f1669e0e3a1726d32d4379c7c57594ceb9b9cf80e5384cc0051bbca2f099",
+      "note": "缩略图缓存 thumbcache_*.db"
+    },
+    {
+      "rule_id": "GREEN-USER-TEMP",
+      "action_class": "A",
+      "rule_fingerprint": "sha256:953eaa9a0680cffce18f9a757b76787182e359391422a062c2f9f599dcf2bf88",
+      "note": "用户临时目录（%LOCALAPPDATA%\\Temp）"
+    },
+    {
+      "rule_id": "GREEN-VIVALDI-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:cff3eff5863c90a259df4343d08ea9822f1aadc915af8744b8713ad7da246f8b",
+      "note": "Vivaldi 缓存：Cache"
+    },
+    {
+      "rule_id": "GREEN-VIVALDI-CODE-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:e12067a5177afb8b4f04ae8fc3d530df51c8f3c8e7273abf5f109e295dc95976",
+      "note": "Vivaldi 缓存：Code Cache"
+    },
+    {
+      "rule_id": "GREEN-VIVALDI-GPUCACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:59af6bcf7144c622dcb0b67ea98b75e416ce70f3e99a741458db1430c6567662",
+      "note": "Vivaldi 缓存：GPUCache"
+    },
+    {
+      "rule_id": "GREEN-VIVALDI-SERVICE-WORKER-CACHESTORAGE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:4f77edda1b87924120611fe95d71c8b1a70396ffed7e3b8fa1ea3a6e6e280d70",
+      "note": "Vivaldi 缓存：Service Worker\\CacheStorage"
+    },
+    {
+      "rule_id": "GREEN-VSCODE-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:0b84835c64afdc0cd0055fff74ef9bf3556264bedc8c2df6f951f5b7e63bdcc9",
+      "note": "VS Code 缓存：Cache"
+    },
+    {
+      "rule_id": "GREEN-VSCODE-CODE-CACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:68844e231b2cb29ed435b25bc7546cf548a6aedb80599d103ca6d5a1b755d7bb",
+      "note": "VS Code 缓存：Code Cache"
+    },
+    {
+      "rule_id": "GREEN-VSCODE-GPUCACHE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:1dbcb2a96e5ff99500898286fed84bfc717ad5dc171ecb7da3870c3f6c233ceb",
+      "note": "VS Code 缓存：GPUCache"
+    },
+    {
+      "rule_id": "GREEN-VSCODE-SERVICE-WORKER-CACHESTORAGE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:a0a4fb37e43d8e0376f85053e934cfddf373db2e485b18a8f3b13025d54055c5",
+      "note": "VS Code 缓存：Service Worker\\CacheStorage"
+    },
+    {
+      "rule_id": "GREEN-WER-LOCAL-ARCHIVE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:5f9eb8ce1341e821141286cd4a906582432f191b281bb6b42edf32d1f0315a41",
+      "note": "用户 WER 报告归档"
+    },
+    {
+      "rule_id": "GREEN-WER-LOCAL-QUEUE",
+      "action_class": "B",
+      "rule_fingerprint": "sha256:b698ca1669b2c4c412373fbb042cd7cdf205e1ec8e26d43463fe443306925961",
+      "note": "用户 WER 报告队列"
+    }
+  ]
+}

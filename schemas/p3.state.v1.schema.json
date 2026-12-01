@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cleantool.p3.state.v1",
+  "title": "P3 official maintenance state",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "state",
+    "running",
+    "can_start",
+    "operation",
+    "last",
+    "log_path",
+    "deleted_anything"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cleantool.p3.state.v1"
+    },
+    "state": {
+      "enum": [
+        "idle",
+        "starting",
+        "running",
+        "completed",
+        "failed",
+        "cancelled",
+        "unknown"
+      ]
+    },
+    "running": {
+      "type": "boolean"
+    },
+    "can_start": {
+      "type": "boolean"
+    },
+    "operation": {
+      "$ref": "#/$defs/operation"
+    },
+    "log_path": {
+      "type": "string"
+    },
+    "deleted_anything": {
+      "const": false
+    },
+    "last": {
+      "oneOf": [
+        {
+          "type": "object",
+          "maxProperties": 0
+        },
+        {
+          "$ref": "#/$defs/last"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "exe_name",
+        "arguments",
+        "estimated_minutes",
+        "requires_admin",
+        "can_rollback",
+        "cancel_supported",
+        "official_only",
+        "impact"
+      ],
+      "properties": {
+        "id": {
+          "const": "DISM_START_COMPONENT_CLEANUP"
+        },
+        "title": {
+          "type": "string"
+        },
+        "exe_name": {
+          "const": "dism.exe"
+        },
+        "arguments": {
+          "const": "/Online /Cleanup-Image /StartComponentCleanup"
+        },
+        "estimated_minutes": {
+          "type": "string"
+        },
+        "requires_admin": {
+          "const": true
+        },
+        "can_rollback": {
+          "const": false
+        },
+        "cancel_supported": {
+          "const": false
+        },
+        "official_only": {
+          "const": true
+        },
+        "impact": {
+          "type": "string"
+        }
+      }
+    },
+    "last": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "status",
+        "operation_id",
+        "run_id",
+        "tool_version",
+        "started_at",
+        "finished_at",
+        "free_before",
+        "free_after",
+        "free_delta",
+        "exit_code",
+        "reboot_required",
+        "message",
+        "log_path",
+        "deleted_anything",
+        "official_maintenance"
+      ],
+      "properties": {
+        "schema": {
+          "const": "cleantool.p3.state.v1"
+        },
+        "status": {
+          "enum": [
+            "starting",
+            "running",
+            "completed",
+            "failed",
+            "cancelled",
+            "unknown"
+          ]
+        },
+        "operation_id": {
+          "const": "DISM_START_COMPONENT_CLEANUP"
+        },
+        "run_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tool_version": {
+          "type": "string"
+        },
+        "started_at": {
+          "type": "string"
+        },
+        "finished_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "free_before": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "free_after": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "free_delta": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "exit_code": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reboot_required": {
+          "type": "boolean"
+        },
+        "message": {
+          "type": "string"
+        },
+        "log_path": {
+          "type": "string"
+        },
+        "deleted_anything": {
+          "const": false
+        },
+        "official_maintenance": {
+          "const": true
+        },
+        "reconciled_at": {
+          "type": "string"
+        },
+        "state_saved": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}
