@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import logging
+import os
+import stat
 import threading
 import time
 import uuid
@@ -75,10 +77,12 @@ from .p2 import (
     default_allowlist_path,
     inspect_environment,
 )
-from .paths import classify as classify_path
+from .paths import classify as classify_path, normalize_path
+from .ownership import describe_space_item
 from .preflight import run_data_dir_preflight
-from .purge import PurgeService
+from .purge import PurgeService, purge_user_stash_entry
 from .quarantine import QuarantineError, QuarantineService
+from .user_stash import UserStashError, UserStashService, default_user_stash_root
 from .qcrypt import (
     decrypt_file as efs_decrypt_file,
     encrypt_file as efs_encrypt_file,
@@ -817,6 +821,7 @@ class ScanService:
         p324_state_dir: Optional[str] = None,
         p3_yellow_allowlist_path: Optional[str] = None,
         quarantine_yellow_root: Optional[str] = None,
+        user_stash_root: Optional[str] = None,
         logs_dir: Optional[str] = None,
         preflight_runner: Optional[Callable[..., dict[str, Any]]] = None,
     ) -> None:
@@ -889,10 +894,20 @@ class ScanService:
             allowlist_hash=self._yellow_policy.hash,
             allowed_rule_ids=YELLOW_RULE_IDS if self._yellow_policy.enabled else (),
         )
-        # Share combined staging usage across green and yellow quarantines so
+        self._user_stash = UserStashService(
+            self._rules,
+            root=user_stash_root or default_user_stash_root(),
+            retention_days=effective_retention,
+            protected_roots=(self._quarantine.root, self._yellow_quarantine.root),
+        )
+        # Share combined staging usage across green, yellow, and user staging so
         # total staged bytes never silently exceed the configured quota.
-        self._quarantine.set_extra_usage(self._yellow_quarantine.usage_bytes)
-        self._yellow_quarantine.set_extra_usage(self._quarantine.usage_bytes)
+        self._quarantine.set_extra_usage(
+            lambda: self._yellow_quarantine.usage_bytes() + self._user_stash.usage_bytes()
+        )
+        self._yellow_quarantine.set_extra_usage(
+            lambda: self._quarantine.usage_bytes() + self._user_stash.usage_bytes()
+        )
         self._yellow_purge = PurgeService(self._yellow_quarantine)
         self._p321 = YellowCleanupService(
             self._rules,
@@ -1475,6 +1490,7 @@ class ScanService:
                     self._pick_encryptor(bool(data["encrypt_quarantine"])),
                     self._pick_decryptor(bool(data["encrypt_quarantine"])),
                 )
+            self._user_stash.set_policy(retention_days=data["retention_days"])
             save_settings(data, self._settings_path or None)
             self._settings = data
             return self.quarantine_settings()
@@ -2823,6 +2839,7 @@ class ScanService:
         if (
             self._quarantine.contains(verdict.normalized_path)
             or self._yellow_quarantine.contains(verdict.normalized_path)
+            or self._user_stash.contains(verdict.normalized_path)
         ):
             # The quarantine root is created by this tool, so no catalog rule
             # owns it.  Treat it as RED for every read-only view: it must never
@@ -2999,6 +3016,41 @@ class ScanService:
                 if is_expired and status == "quarantined":
                     expired_count += 1
                     expired_bytes += size
+        # Also include user-chosen files & folders staged from Space Lens
+        for raw in self._user_stash.list_entries(status="quarantined"):
+            size = max(0, int(raw.get("size", 0) or 0))
+            is_expired, rem_sec, rem_text = self._stash_remaining_info(self._user_stash, raw)
+            kind = str(raw.get("kind", "file") or "file")
+            original_path = str(raw.get("original_path", "") or "")
+            fname = str(raw.get("file_name", "") or Path(original_path).name or original_path)
+            display_name = f"[文件夹] {fname}" if kind == "dir" else fname
+            item = {
+                "entry_id": str(raw.get("entry_id", "") or ""),
+                "bucket": "user",
+                "kind": kind,
+                "original_path": original_path,
+                "file_name": display_name,
+                "size": size,
+                "status": "quarantined",
+                "status_label": "已暂存（可还原）",
+                "moved_at": str(raw.get("moved_at", "") or ""),
+                "purge_after_utc": str(self._user_stash.purge_after_utc(raw) or ""),
+                "is_expired": is_expired,
+                "remaining_seconds": rem_sec,
+                "remaining_text": rem_text,
+                "can_restore": True,
+                "can_purge": True,
+                "rule_id": "",
+                "rule_title": str(raw.get("owner") or "自选文件/目录"),
+                "what": str(raw.get("what") or "你在「空间透视」中手动移入暂存箱的项目。"),
+                "impact": str(raw.get("impact") or "还原后会原样放回原位置；永久删除将彻底释放空间且不可找回。"),
+                "error": str(raw.get("error", "") or ""),
+            }
+            items.append(item)
+            total_bytes += size
+            if is_expired:
+                expired_count += 1
+                expired_bytes += size
         items.sort(key=lambda row: (not row["is_expired"], row["moved_at"]), reverse=False)
         return {
             "schema": "cleantool.stash.list.v1",
@@ -3015,13 +3067,23 @@ class ScanService:
         }
 
     def _entry_bucket(self, entry_id: str) -> Optional[str]:
+        if str(entry_id).startswith("usr-"):
+            try:
+                self._user_stash.find_entry(entry_id)
+                return "user"
+            except UserStashError:
+                return None
         for bucket, qsvc in (("green", self._quarantine), ("yellow", self._yellow_quarantine)):
             try:
                 qsvc._find_entry(entry_id)
                 return bucket
             except QuarantineError:
                 continue
-        return None
+        try:
+            self._user_stash.find_entry(entry_id)
+            return "user"
+        except UserStashError:
+            return None
 
     def stash_restore(self, entry_ids: Iterable[str]) -> dict:
         """Restore one or more stashed entries back to their original locations."""
@@ -3069,8 +3131,11 @@ class ScanService:
                         {"entry_id": eid, "status": "rejected", "code": "ENTRY_NOT_FOUND", "message": "暂存箱中找不到该条目。"}
                     )
                     continue
-                qsvc = self._quarantine if bucket == "green" else self._yellow_quarantine
-                res = qsvc.restore(eid, apply=True)
+                if bucket == "user":
+                    res = self._user_stash.restore(eid)
+                else:
+                    qsvc = self._quarantine if bucket == "green" else self._yellow_quarantine
+                    res = qsvc.restore(eid, apply=True)
                 items.append(res)
                 if res.get("status") == "restored":
                     restored += 1
@@ -3160,8 +3225,13 @@ class ScanService:
                         {"entry_id": eid, "status": "rejected", "code": "ENTRY_NOT_FOUND", "message": "暂存箱中找不到该条目。"}
                     )
                     continue
-                psvc = self._purge if bucket == "green" else self._yellow_purge
-                res = psvc.purge_entry_confirmed(eid, apply=True)
+                if bucket == "user":
+                    res = purge_user_stash_entry(
+                        self._user_stash, eid, apply=True, ignore_retention=True
+                    )
+                else:
+                    psvc = self._purge if bucket == "green" else self._yellow_purge
+                    res = psvc.purge_entry_confirmed(eid, apply=True)
                 items.append(res)
                 if res.get("deleted_anything"):
                     deleted_anything = True
@@ -3426,6 +3496,337 @@ class ScanService:
     def verify_installation_integrity(self, install_dir: Optional[str] = None) -> dict:
         """Verify SHA256SUMS.txt file integrity & Authenticode signature status."""
         return _verify_install(install_dir)
+
+    # -- Space Lens: ownership table + user-chosen stash & safe purge -----
+    def _resolve_lens_scope_path(self, scope: str, custom_path: str = "") -> tuple[str, str]:
+        sc = str(scope or "home").strip().lower()
+        if custom_path:
+            try:
+                norm = normalize_path(custom_path)
+            except Exception:
+                norm = custom_path
+            return norm, norm
+        user_home = os.environ.get("USERPROFILE", "") or str(Path.home())
+        local_app = os.environ.get("LOCALAPPDATA", "") or str(Path(user_home) / "AppData" / "Local")
+        roaming_app = os.environ.get("APPDATA", "") or str(Path(user_home) / "AppData" / "Roaming")
+        sys_drive = (os.environ.get("SystemDrive", "C:").rstrip("\\/") or "C:") + "\\"
+        mapping = {
+            "home": (user_home, f"用户主目录 ({user_home})"),
+            "local": (local_app, f"AppData\\Local ({local_app})"),
+            "roaming": (roaming_app, f"AppData\\Roaming ({roaming_app})"),
+            "croot": (sys_drive, f"C 盘根目录 ({sys_drive})"),
+            "files": ("", "全盘大文件排行"),
+        }
+        raw, label = mapping.get(sc, (user_home, f"用户主目录 ({user_home})"))
+        if raw:
+            try:
+                raw = normalize_path(raw)
+            except Exception:
+                pass
+        return raw, label
+
+    def space_lens_view(
+        self,
+        *,
+        scope: str = "home",
+        path: str = "",
+        min_bytes: int = 0,
+        limit: int = 200,
+    ) -> dict:
+        """Return size-sorted folders & files with owner, purpose, and actionability."""
+        sc = str(scope or "home").strip().lower()
+        target_path, scope_label = self._resolve_lens_scope_path(sc, path)
+        min_sz = max(0, int(min_bytes or 0))
+        max_items = max(1, min(int(limit or 200), 1000))
+
+        scan_id = self._current_occupancy_scan_id()
+        index_path = self._occupancy_index_for_scan(scan_id) if scan_id else None
+        has_index = index_path is not None
+
+        rows: list[dict[str, Any]] = []
+        if sc == "files" and not path:
+            if not has_index:
+                return {
+                    "schema": "cleantool.space_lens.v1",
+                    "has_index": False,
+                    "scope": sc,
+                    "current_path": "",
+                    "parent_path": "",
+                    "scope_label": scope_label,
+                    "items": [],
+                    "total_bytes": 0,
+                    "message": "请先点击上方「一键扫描 C 盘空间」生成空间透视表。",
+                }
+            with OccupancyIndex(index_path) as index:
+                top_files = index.top(limit=max_items)
+            for item in top_files:
+                fpath = str(item.get("path", "") or "")
+                size = max(0, int(item.get("size", 0) or 0))
+                if size < min_sz or not fpath or not os.path.lexists(fpath):
+                    continue
+                cls_info = self.classify(fpath)
+                described = describe_space_item(
+                    fpath,
+                    is_dir=False,
+                    size=size,
+                    tier=str(cls_info.get("tier", "unknown")),
+                    rule=cls_info.get("rule"),
+                )
+                described["files"] = 1
+                rows.append(described)
+        else:
+            seen_keys: set[str] = set()
+            if has_index and target_path:
+                with OccupancyIndex(index_path) as index:
+                    tree = index.tree(target_path, limit=max_items)
+                    dir_nodes = tree.get("items") or []
+                    for node in dir_nodes:
+                        dpath = str(node.get("path", "") or "")
+                        size = max(0, int(node.get("size", 0) or 0))
+                        if not dpath or size < min_sz or not os.path.lexists(dpath):
+                            continue
+                        # Fetch top 3 children for rich breakdown like "VS Code 2.0G / WorkBuddy 1.3G"
+                        top_children: list[tuple[str, int]] = []
+                        try:
+                            sub = index.tree(dpath, limit=5)
+                            for child in (sub.get("items") or [])[:3]:
+                                cpath = str(child.get("path", "") or "")
+                                csize = max(0, int(child.get("size", 0) or 0))
+                                cname = Path(cpath).name or cpath
+                                if cname and csize > 0:
+                                    top_children.append((cname, csize))
+                        except Exception:
+                            pass
+                        cls_info = self.classify(dpath)
+                        described = describe_space_item(
+                            dpath,
+                            is_dir=True,
+                            size=size,
+                            tier=str(cls_info.get("tier", "unknown")),
+                            rule=cls_info.get("rule"),
+                            top_children=top_children,
+                        )
+                        described["files"] = int(node.get("files", 0) or 0)
+                        rows.append(described)
+                        seen_keys.add(dpath.lower())
+
+            # Also include direct files inside target_path (fast single-level scandir)
+            if target_path and os.path.isdir(target_path):
+                try:
+                    with os.scandir(target_path) as it:
+                        for entry in it:
+                            try:
+                                if entry.is_symlink():
+                                    continue
+                                st = entry.stat(follow_symlinks=False)
+                                if not stat.S_ISREG(st.st_mode):
+                                    continue
+                                fsize = max(0, int(st.st_size))
+                                if fsize < min_sz:
+                                    continue
+                                fpath = normalize_path(entry.path)
+                                if fpath.lower() in seen_keys:
+                                    continue
+                                cls_info = self.classify(fpath)
+                                described = describe_space_item(
+                                    fpath,
+                                    is_dir=False,
+                                    size=fsize,
+                                    tier=str(cls_info.get("tier", "unknown")),
+                                    rule=cls_info.get("rule"),
+                                )
+                                described["files"] = 1
+                                rows.append(described)
+                            except OSError:
+                                continue
+                except OSError:
+                    pass
+
+            rows.sort(key=lambda r: (-int(r.get("size", 0)), str(r.get("name", "")).lower()))
+            rows = rows[:max_items]
+
+        parent_path = ""
+        if target_path:
+            p = Path(target_path)
+            if p.parent != p:
+                parent_path = str(p.parent)
+
+        return {
+            "schema": "cleantool.space_lens.v1",
+            "has_index": has_index,
+            "scope": sc,
+            "current_path": target_path,
+            "parent_path": parent_path,
+            "scope_label": scope_label,
+            "items": rows,
+            "total_count": len(rows),
+            "total_bytes": sum(int(r.get("size", 0) or 0) for r in rows),
+            "message": "" if (has_index or rows) else "请先点击上方「一键扫描 C 盘空间」生成各目录准确大小。",
+        }
+
+    def user_stash_items(self, items: Iterable[dict[str, Any] | str]) -> dict:
+        """Move user-chosen non-system files or folders into recoverable staging."""
+        normalized: list[tuple[str, Optional[int]]] = []
+        for entry in items:
+            if isinstance(entry, dict):
+                p = str(entry.get("path", "") or "").strip()
+                sz = entry.get("size")
+                normalized.append((p, int(sz) if sz is not None else None))
+            else:
+                p = str(entry or "").strip()
+                normalized.append((p, None))
+        normalized = [(p, sz) for p, sz in normalized if p]
+        if not normalized:
+            return {
+                "status": "rejected",
+                "code": "EMPTY_SELECTION",
+                "message": "请先勾选要处理的目录或文件。",
+                "stashed": 0,
+                "failed": 0,
+                "stashed_bytes": 0,
+                "items": [],
+                "deleted_anything": False,
+            }
+        if self._coordinator.status().get("busy"):
+            return {
+                "status": "rejected",
+                "code": "SCAN_IN_PROGRESS",
+                "message": "正在扫描磁盘，请等待扫描完成后再操作。",
+                "stashed": 0,
+                "failed": len(normalized),
+                "stashed_bytes": 0,
+                "items": [],
+                "deleted_anything": False,
+            }
+        if not self._coordinator.begin_cleanup("user_stash"):
+            return {
+                "status": "rejected",
+                "code": "CLEANUP_IN_PROGRESS",
+                "message": "当前有其他清理或恢复操作正在进行，请稍候。",
+                "stashed": 0,
+                "failed": len(normalized),
+                "stashed_bytes": 0,
+                "items": [],
+                "deleted_anything": False,
+            }
+        stashed = 0
+        failed = 0
+        stashed_bytes = 0
+        results: list[dict[str, Any]] = []
+        try:
+            for path, known_size in normalized:
+                res = self._user_stash.stash_path(path, known_size=known_size)
+                results.append(res)
+                if res.get("status") == "quarantined":
+                    stashed += 1
+                    ent = res.get("entry") or {}
+                    stashed_bytes += max(0, int(ent.get("size", 0) or 0))
+                else:
+                    failed += 1
+        finally:
+            self._coordinator.end_cleanup()
+        status = "completed" if failed == 0 else ("partial" if stashed > 0 else "failed")
+        if failed == 0:
+            msg = f"已将 {stashed} 项移入暂存箱（随时可在「恢复区」一键原样还原）。"
+        elif stashed > 0:
+            first_err = next((r.get("message", "") for r in results if r.get("status") != "quarantined"), "")
+            msg = f"已将 {stashed} 项移入暂存箱，另有 {failed} 项未能移动（{first_err}）。"
+        else:
+            first_err = results[0].get("message", "未能移入暂存箱。") if results else "未能移入暂存箱。"
+            msg = first_err
+        self._log_event("user_stash_items", status=status, stashed=stashed, failed=failed)
+        return {
+            "status": status,
+            "code": "OK" if failed == 0 else "PARTIAL",
+            "message": msg,
+            "stashed": stashed,
+            "failed": failed,
+            "stashed_bytes": stashed_bytes,
+            "items": results,
+            "deleted_anything": False,
+        }
+
+    def user_permanent_delete_items(
+        self,
+        items: Iterable[dict[str, Any] | str],
+        *,
+        confirm_permanent: bool = False,
+    ) -> dict:
+        """Permanently delete user-confirmed non-system files/folders via stash -> purge."""
+        if not confirm_permanent:
+            return {
+                "status": "rejected",
+                "code": "CONFIRM_REQUIRED",
+                "message": "永久删除无法找回，必须先由用户明确确认风险。",
+                "purged": 0,
+                "failed": 0,
+                "bytes_released": 0,
+                "deleted_anything": False,
+                "items": [],
+            }
+        staged = self.user_stash_items(items)
+        entry_ids = [
+            str((r.get("entry") or {}).get("entry_id", ""))
+            for r in staged.get("items", [])
+            if r.get("status") == "quarantined" and (r.get("entry") or {}).get("entry_id")
+        ]
+        stage_failed = int(staged.get("failed", 0) or 0)
+        if not entry_ids:
+            return {
+                "status": "failed",
+                "code": str(staged.get("code", "STAGE_FAILED")),
+                "message": str(staged.get("message", "目标受保护或正被占用，未执行删除。")),
+                "purged": 0,
+                "failed": max(stage_failed, 1),
+                "bytes_released": 0,
+                "deleted_anything": False,
+                "items": staged.get("items", []),
+            }
+        purged_res = self.stash_purge_permanent(entry_ids, confirm_permanent=True)
+        purged = int(purged_res.get("purged", 0) or 0)
+        purge_failed = int(purged_res.get("failed", 0) or 0)
+        total_failed = stage_failed + purge_failed
+        status = "completed" if total_failed == 0 else ("partial" if purged > 0 else "failed")
+        msg = (
+            f"已永久删除 {purged} 项并释放空间（不可恢复）。"
+            if total_failed == 0
+            else f"已永久删除 {purged} 项，另有 {total_failed} 项未能删除（可能被程序占用或受保护）。"
+        )
+        return {
+            "status": status,
+            "code": "OK" if total_failed == 0 else "PARTIAL",
+            "message": msg,
+            "purged": purged,
+            "failed": total_failed,
+            "bytes_released": int(purged_res.get("bytes_released", 0) or 0),
+            "deleted_anything": bool(purged_res.get("deleted_anything", False)),
+            "items": purged_res.get("items", []),
+        }
+
+    def clear_old_indexes(self) -> dict:
+        """Prune old scan index SQLite files while keeping only the latest active index."""
+        protected: set[str] = set()
+        with self._lock:
+            for p in (self._current_index_path, self._occupancy_index_path, self._p2_index_path):
+                if p:
+                    protected.add(Path(p).name)
+        result = prune_index_dir(
+            self._index_dir,
+            keep_recent=1,
+            max_total_bytes=64 * 1024 * 1024,
+            protected_names=protected,
+        )
+        removed = int(result.get("removed", 0) or 0)
+        freed = int(result.get("freed_bytes", 0) or 0)
+        return {
+            **result,
+            "message": (
+                f"已清理 {removed} 个旧扫描索引，释放空间。"
+                if removed > 0
+                else "当前没有多余的旧扫描索引需要清理。"
+            ),
+            "freed_bytes": freed,
+        }
 
     # -- diagnostics ------------------------------------------------------
     def describe(self) -> dict:

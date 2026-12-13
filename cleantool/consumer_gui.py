@@ -406,10 +406,25 @@ class ConsumerCleanToolApp(tk.Tk):
     """Simple, transparent 4-section desktop UI backed by ScanService."""
 
     NAV_ITEMS: tuple[tuple[str, str, str], ...] = (
-        ("overview", "空间总览", "查看 C 盘剩余空间与大文件"),
-        ("clean", "清理文件", "先看用途说明，再暂存或删除"),
-        ("stash", "恢复区", "查看暂存箱，随时还原或彻底删除"),
-        ("settings", "设置与说明", "保留期限、高级工具与使用说明"),
+        ("overview", "空间透视", "查看谁占空间 · 自主勾选清理"),
+        ("clean", "一键清缓存", "仅安全软件缓存 · 小白放心清"),
+        ("stash", "恢复区", "查看暂存箱 · 随时一键还原"),
+        ("settings", "设置与说明", "保留期限 · 快捷方式 · 版本更新"),
+    )
+
+    LENS_SCOPES: tuple[tuple[str, str], ...] = (
+        ("home", "用户主目录"),
+        ("local", "AppData\\Local"),
+        ("roaming", "AppData\\Roaming"),
+        ("croot", "C 盘根目录"),
+        ("files", "大文件排行"),
+    )
+
+    LENS_MIN_SIZES: tuple[tuple[str, int], ...] = (
+        ("全部大小", 0),
+        ("> 10 MB", 10 * MIB),
+        ("> 100 MB", 100 * MIB),
+        ("> 500 MB", 500 * MIB),
     )
 
     def __init__(
@@ -441,11 +456,17 @@ class ConsumerCleanToolApp(tk.Tk):
         self._chained_occupancy = False
         self._last_scan_phase = ""
 
-        # Overview state
-        self._overview_subtab = "top"
-        self._top_rows_by_iid: dict[str, dict] = {}
-        self._tree_path_by_iid: dict[str, str] = {}
-        self._tree_loaded_iids: set[str] = set()
+        # Space Lens (Overview) state
+        self._lens_scope = "home"
+        self._lens_custom_path = ""
+        self._lens_parent_path = ""
+        self._lens_min_var = tk.StringVar(value="全部大小")
+        self._lens_search_var = tk.StringVar(value="")
+        self._lens_items_by_path: dict[str, dict] = {}
+        self._lens_iid_to_path: dict[str, str] = {}
+        self._lens_checked: set[str] = set()
+        self._lens_focused_path = ""
+        self._lens_scope_btns: dict[str, tk.Button] = {}
 
         # Clean page state
         self._clean_records: dict[int, dict] = {}
@@ -741,25 +762,25 @@ class ConsumerCleanToolApp(tk.Tk):
 
         # Page heading
         head = tk.Frame(page, bg=BG_CANVAS)
-        head.pack(fill="x", pady=(0, 12))
+        head.pack(fill="x", pady=(0, 8))
         tk.Label(
             head,
-            text="空间总览",
+            text="空间透视",
             font=(FONT_FAMILY, 16, "bold"),
             fg=TEXT_PRIMARY,
             bg=BG_CANVAS,
         ).pack(side="left")
         tk.Label(
             head,
-            text="先扫描查看 C 盘剩余空间与占用大户，不修改任何文件",
-            font=(FONT_FAMILY, 10),
+            text="按大小列出每个文件夹与大文件是谁的、干什么用的，由你自己决定暂存还是删除（系统核心已锁死保护）",
+            font=(FONT_FAMILY, 9),
             fg=TEXT_MUTED,
             bg=BG_CANVAS,
         ).pack(side="left", padx=(12, 0), pady=(4, 0))
 
-        # Top disk space card
-        disk_card = self._make_card(page, padx=20, pady=16)
-        disk_card.pack(fill="x", pady=(0, 12))
+        # Top compact disk space card
+        disk_card = self._make_card(page, padx=18, pady=12)
+        disk_card.pack(fill="x", pady=(0, 10))
 
         top_row = tk.Frame(disk_card, bg=BG_CARD)
         top_row.pack(fill="x")
@@ -772,7 +793,7 @@ class ConsumerCleanToolApp(tk.Tk):
         self._ov_free_label = tk.Label(
             headline,
             text="C 盘剩余空间：读取中...",
-            font=(FONT_FAMILY, 14, "bold"),
+            font=(FONT_FAMILY, 13, "bold"),
             fg=TEXT_PRIMARY,
             bg=BG_CARD,
         )
@@ -789,9 +810,9 @@ class ConsumerCleanToolApp(tk.Tk):
         self._ov_health_badge.pack(side="left", padx=(10, 0))
 
         self._ov_disk_canvas = tk.Canvas(
-            left_info, height=14, bg="#E2E8F0", highlightthickness=0
+            left_info, height=12, bg="#E2E8F0", highlightthickness=0
         )
-        self._ov_disk_canvas.pack(fill="x", pady=(10, 6), padx=(0, 20))
+        self._ov_disk_canvas.pack(fill="x", pady=(8, 4), padx=(0, 18))
         self._ov_disk_canvas.bind("<Configure>", lambda _e: self._draw_disk_bars())
 
         self._ov_detail_label = tk.Label(
@@ -809,16 +830,16 @@ class ConsumerCleanToolApp(tk.Tk):
 
         self._ov_scan_btn = tk.Button(
             right_actions,
-            text="扫描磁盘空间",
+            text="一键扫描 C 盘空间",
             command=self._start_full_home_scan,
-            font=(FONT_FAMILY, 11, "bold"),
+            font=(FONT_FAMILY, 10, "bold"),
             bg=ACCENT_PRIMARY,
             fg="#FFFFFF",
             activebackground=ACCENT_PRIMARY_HOVER,
             activeforeground="#FFFFFF",
             relief="flat",
-            padx=20,
-            pady=10,
+            padx=18,
+            pady=8,
             cursor="hand2",
         )
         self._ov_scan_btn.pack(fill="x")
@@ -832,25 +853,24 @@ class ConsumerCleanToolApp(tk.Tk):
             fg=TEXT_PRIMARY,
             relief="flat",
             padx=14,
-            pady=5,
+            pady=4,
             cursor="hand2",
         )
-        # Shown only while scanning
 
         self._ov_goto_clean_btn = tk.Button(
             right_actions,
-            text="前往清理文件 →",
+            text="前往一键清缓存 →",
             command=lambda: self._select_section("clean"),
             font=(FONT_FAMILY, 9, "bold"),
             bg=BG_BADGE_SAFE,
             fg=TEXT_SAFE,
             activebackground="#D1FAE5",
             relief="flat",
-            padx=14,
-            pady=6,
+            padx=12,
+            pady=5,
             cursor="hand2",
         )
-        self._ov_goto_clean_btn.pack(fill="x", pady=(8, 0))
+        self._ov_goto_clean_btn.pack(fill="x", pady=(6, 0))
 
         # Progress strip inside card (hidden when idle)
         self._ov_progress_frame = tk.Frame(disk_card, bg=BG_CARD)
@@ -862,7 +882,7 @@ class ConsumerCleanToolApp(tk.Tk):
             bg=BG_CARD,
             anchor="w",
         )
-        self._ov_progress_text.pack(fill="x", pady=(8, 4))
+        self._ov_progress_text.pack(fill="x", pady=(6, 4))
         self._ov_progressbar = ttk.Progressbar(
             self._ov_progress_frame,
             mode="indeterminate",
@@ -870,145 +890,234 @@ class ConsumerCleanToolApp(tk.Tk):
         )
         self._ov_progressbar.pack(fill="x")
 
-        # Bottom large files / folder sizes card
-        explorer_card = self._make_card(page, padx=16, pady=14)
-        explorer_card.pack(fill="both", expand=True)
+        # Main Space Lens ownership table card
+        explorer_card = self._make_card(page, padx=14, pady=12)
+        explorer_card.pack(fill="both", expand=True, pady=(0, 8))
 
-        tab_bar = tk.Frame(explorer_card, bg=BG_CARD)
-        tab_bar.pack(fill="x", pady=(0, 10))
+        # Scope pills + size filter + search + open folder
+        scope_bar = tk.Frame(explorer_card, bg=BG_CARD)
+        scope_bar.pack(fill="x", pady=(0, 8))
 
-        self._ov_tab_top_btn = tk.Button(
-            tab_bar,
-            text="大文件排行",
-            command=lambda: self._switch_overview_tab("top"),
-            font=(FONT_FAMILY, 10, "bold"),
-            relief="flat",
-            padx=14,
-            pady=6,
-            cursor="hand2",
-        )
-        self._ov_tab_top_btn.pack(side="left")
-
-        self._ov_tab_dir_btn = tk.Button(
-            tab_bar,
-            text="文件夹大小",
-            command=lambda: self._switch_overview_tab("dir"),
-            font=(FONT_FAMILY, 10),
-            relief="flat",
-            padx=14,
-            pady=6,
-            cursor="hand2",
-        )
-        self._ov_tab_dir_btn.pack(side="left", padx=(6, 0))
+        self._lens_scope_btns.clear()
+        for sc_key, sc_label in self.LENS_SCOPES:
+            btn = tk.Button(
+                scope_bar,
+                text=sc_label,
+                command=lambda k=sc_key: self._switch_lens_scope(k),
+                font=(FONT_FAMILY, 9),
+                relief="flat",
+                padx=11,
+                pady=5,
+                cursor="hand2",
+            )
+            btn.pack(side="left", padx=(0, 4))
+            self._lens_scope_btns[sc_key] = btn
 
         self._ov_open_btn = tk.Button(
-            tab_bar,
-            text="打开所在文件夹",
+            scope_bar,
+            text="打开文件夹",
             command=self._open_overview_selected,
             font=(FONT_FAMILY, 9),
             bg=BG_SUBTLE,
             fg=TEXT_PRIMARY,
             activebackground="#E2E8F0",
             relief="flat",
-            padx=12,
-            pady=6,
+            padx=10,
+            pady=5,
             cursor="hand2",
         )
         self._ov_open_btn.pack(side="right")
 
-        self._ov_count_label = tk.Label(
-            tab_bar,
-            text="点击上方「扫描磁盘空间」查看 C 盘占用排行",
-            font=(FONT_FAMILY, 9),
-            fg=TEXT_MUTED,
-            bg=BG_CARD,
+        ttk.Entry(scope_bar, textvariable=self._lens_search_var, width=15).pack(
+            side="right", padx=(4, 8)
         )
-        self._ov_count_label.pack(side="right", padx=(0, 12))
+        tk.Label(scope_bar, text="搜索：", font=(FONT_FAMILY, 9), fg=TEXT_MUTED, bg=BG_CARD).pack(
+            side="right"
+        )
+        self._lens_search_var.trace_add("write", lambda *_a: self._render_lens_rows())
 
-        self._ov_views_host = tk.Frame(explorer_card, bg=BG_CARD)
-        self._ov_views_host.pack(fill="both", expand=True)
+        min_combo = ttk.Combobox(
+            scope_bar,
+            textvariable=self._lens_min_var,
+            values=[lbl for lbl, _ in self.LENS_MIN_SIZES],
+            state="readonly",
+            width=10,
+        )
+        min_combo.pack(side="right", padx=(4, 8))
+        min_combo.bind("<<ComboboxSelected>>", lambda _e: self._refresh_overview_tables())
 
-        # Sub-view A: Large files table
-        self._ov_top_frame = tk.Frame(self._ov_views_host, bg=BG_CARD)
-        top_cols = ("name", "size", "status", "path")
-        self._ov_top_tree = ttk.Treeview(
-            self._ov_top_frame,
-            columns=top_cols,
+        # Drill-down breadcrumb bar (shown when inside a subfolder)
+        self._lens_crumb_bar = tk.Frame(explorer_card, bg=BG_BANNER_INFO, padx=10, pady=5)
+        self._lens_back_btn = tk.Button(
+            self._lens_crumb_bar,
+            text="← 返回上一层",
+            command=self._lens_go_up,
+            font=(FONT_FAMILY, 9, "bold"),
+            bg=BG_CARD,
+            fg=ACCENT_PRIMARY,
+            relief="flat",
+            padx=10,
+            pady=2,
+            cursor="hand2",
+        )
+        self._lens_back_btn.pack(side="left")
+        tk.Button(
+            self._lens_crumb_bar,
+            text="回到本区顶层",
+            command=self._lens_reset_drill,
+            font=(FONT_FAMILY, 9),
+            bg=BG_CARD,
+            fg=TEXT_SECONDARY,
+            relief="flat",
+            padx=8,
+            pady=2,
+            cursor="hand2",
+        ).pack(side="left", padx=(6, 10))
+        self._lens_crumb_label = tk.Label(
+            self._lens_crumb_bar,
+            text="",
+            font=(FONT_FAMILY, 9),
+            fg=ACCENT_PRIMARY,
+            bg=BG_BANNER_INFO,
+            anchor="w",
+        )
+        self._lens_crumb_label.pack(side="left", fill="x", expand=True)
+
+        # Ownership & size table (screenshot-inspired clean columns)
+        table_wrap = tk.Frame(explorer_card, bg=BG_CARD)
+        table_wrap.pack(fill="both", expand=True)
+
+        lens_cols = ("checked", "size", "owner", "name", "what", "advice")
+        self._lens_tree = ttk.Treeview(
+            table_wrap,
+            columns=lens_cols,
             show="headings",
             style="Clean.Treeview",
             selectmode="browse",
         )
-        self._ov_top_tree.heading("name", text="文件名")
-        self._ov_top_tree.heading("size", text="占用大小")
-        self._ov_top_tree.heading("status", text="状态说明")
-        self._ov_top_tree.heading("path", text="所在位置")
-        self._ov_top_tree.column("name", width=210, anchor="w")
-        self._ov_top_tree.column("size", width=95, anchor="e")
-        self._ov_top_tree.column("status", width=155, anchor="center")
-        self._ov_top_tree.column("path", width=390, anchor="w")
-        top_sb = ttk.Scrollbar(self._ov_top_frame, orient="vertical", command=self._ov_top_tree.yview)
-        self._ov_top_tree.configure(yscrollcommand=top_sb.set)
-        self._ov_top_tree.pack(side="left", fill="both", expand=True)
-        top_sb.pack(side="right", fill="y")
-        self._ov_top_tree.bind("<<TreeviewSelect>>", self._on_overview_top_select)
-        self._ov_top_tree.bind("<Double-1>", lambda _e: self._open_overview_selected())
+        self._lens_tree.heading("checked", text="选")
+        self._lens_tree.heading("size", text="大小")
+        self._lens_tree.heading("owner", text="归属（谁的）")
+        self._lens_tree.heading("name", text="目录 / 文件")
+        self._lens_tree.heading("what", text="是什么 / 里面有啥")
+        self._lens_tree.heading("advice", text="建议")
+        self._lens_tree.column("checked", width=40, anchor="center", stretch=False)
+        self._lens_tree.column("size", width=88, anchor="e", stretch=False)
+        self._lens_tree.column("owner", width=138, anchor="w", stretch=False)
+        self._lens_tree.column("name", width=155, anchor="w", stretch=False)
+        self._lens_tree.column("what", width=330, anchor="w")
+        self._lens_tree.column("advice", width=116, anchor="center", stretch=False)
+        lens_sb = ttk.Scrollbar(table_wrap, orient="vertical", command=self._lens_tree.yview)
+        self._lens_tree.configure(yscrollcommand=lens_sb.set)
+        self._lens_tree.pack(side="left", fill="both", expand=True)
+        lens_sb.pack(side="right", fill="y")
+        self._lens_tree.bind("<Button-1>", self._on_lens_tree_click)
+        self._lens_tree.bind("<<TreeviewSelect>>", self._on_lens_tree_select)
+        self._lens_tree.bind("<Double-1>", self._on_lens_tree_double_click)
+        self._lens_tree.bind("<space>", self._on_lens_space_toggle)
 
-        # Sub-view B: Folder sizes tree
-        self._ov_dir_frame = tk.Frame(self._ov_views_host, bg=BG_CARD)
-        dir_cols = ("size", "files", "status")
-        self._ov_dir_tree = ttk.Treeview(
-            self._ov_dir_frame,
-            columns=dir_cols,
-            show="tree headings",
-            style="Clean.Treeview",
-            selectmode="browse",
+        # Focused item plain-Chinese detail strip
+        detail_strip = tk.Frame(explorer_card, bg=BG_SUBTLE, padx=12, pady=7)
+        detail_strip.pack(fill="x", pady=(8, 0))
+        self._ov_count_label = tk.Label(
+            detail_strip,
+            text="点击上方「一键扫描 C 盘空间」即可按大小查看每个目录和文件是谁的",
+            font=(FONT_FAMILY, 9, "bold"),
+            fg=TEXT_PRIMARY,
+            bg=BG_SUBTLE,
+            anchor="w",
         )
-        self._ov_dir_tree.heading("#0", text="文件夹")
-        self._ov_dir_tree.heading("size", text="占用大小")
-        self._ov_dir_tree.heading("files", text="文件数")
-        self._ov_dir_tree.heading("status", text="状态说明")
-        self._ov_dir_tree.column("#0", width=460, anchor="w")
-        self._ov_dir_tree.column("size", width=110, anchor="e")
-        self._ov_dir_tree.column("files", width=90, anchor="e")
-        self._ov_dir_tree.column("status", width=165, anchor="center")
-        dir_sb = ttk.Scrollbar(self._ov_dir_frame, orient="vertical", command=self._ov_dir_tree.yview)
-        self._ov_dir_tree.configure(yscrollcommand=dir_sb.set)
-        self._ov_dir_tree.pack(side="left", fill="both", expand=True)
-        dir_sb.pack(side="right", fill="y")
-        self._ov_dir_tree.bind("<<TreeviewOpen>>", self._on_overview_dir_expand)
-        self._ov_dir_tree.bind("<<TreeviewSelect>>", self._on_overview_dir_select)
-        self._ov_dir_tree.bind("<Double-1>", lambda _e: self._open_overview_selected())
-
-        # Bottom one-line plain explanation bar
+        self._ov_count_label.pack(fill="x")
         self._ov_hint_var = tk.StringVar(
-            value="提示：选中任意文件或文件夹可查看用途；如需清理，请切换到左侧「清理文件」。"
+            value="提示：单击任意行查看「删了会怎样」；双击文件夹可进入查看下一层；勾选左侧 ☐ 后在下方决定放入暂存箱或永久删除。"
         )
-        hint_bar = tk.Frame(explorer_card, bg=BG_SUBTLE, padx=10, pady=7)
-        hint_bar.pack(fill="x", pady=(8, 0))
         tk.Label(
-            hint_bar,
+            detail_strip,
             textvariable=self._ov_hint_var,
             font=(FONT_FAMILY, 9),
             fg=TEXT_SECONDARY,
             bg=BG_SUBTLE,
             anchor="w",
-        ).pack(fill="x")
+            justify="left",
+            wraplength=860,
+        ).pack(fill="x", pady=(2, 0))
 
-        self._switch_overview_tab("top")
+        # Bottom user-decision action bar (Stash vs Permanent Delete)
+        lens_action = self._make_card(page, padx=16, pady=10)
+        lens_action.pack(fill="x")
+
+        self._lens_selected_label = tk.Label(
+            lens_action,
+            text="已选 0 项（0 B） · 系统关键目录已 🔒 锁死不可删",
+            font=(FONT_FAMILY, 9, "bold"),
+            fg=TEXT_SECONDARY,
+            bg=BG_CARD,
+        )
+        self._lens_selected_label.pack(side="left")
+
+        tk.Button(
+            lens_action,
+            text="取消选择",
+            command=self._lens_clear_selection,
+            font=(FONT_FAMILY, 9),
+            bg=BG_SUBTLE,
+            fg=TEXT_PRIMARY,
+            relief="flat",
+            padx=10,
+            pady=5,
+            cursor="hand2",
+        ).pack(side="left", padx=(12, 0))
+
+        self._lens_perm_btn = tk.Button(
+            lens_action,
+            text="永久删除",
+            command=self._on_lens_permanent_delete,
+            font=(FONT_FAMILY, 10, "bold"),
+            bg=ACCENT_DANGER,
+            fg="#FFFFFF",
+            activebackground=ACCENT_DANGER_HOVER,
+            activeforeground="#FFFFFF",
+            relief="flat",
+            padx=16,
+            pady=7,
+            cursor="hand2",
+        )
+        self._lens_perm_btn.pack(side="right")
+
+        self._lens_stash_btn = tk.Button(
+            lens_action,
+            text="放入暂存箱（可找回 · 保留 3 天）",
+            command=self._on_lens_move_to_stash,
+            font=(FONT_FAMILY, 10, "bold"),
+            bg=ACCENT_STASH,
+            fg="#FFFFFF",
+            activebackground=ACCENT_STASH_HOVER,
+            activeforeground="#FFFFFF",
+            relief="flat",
+            padx=16,
+            pady=7,
+            cursor="hand2",
+        )
+        self._lens_stash_btn.pack(side="right", padx=(0, 10))
+
+        self._update_lens_scope_styles()
         return page
 
-    def _switch_overview_tab(self, tab: str) -> None:
-        self._overview_subtab = tab
-        if tab == "top":
-            self._ov_dir_frame.pack_forget()
-            self._ov_top_frame.pack(fill="both", expand=True)
-            self._ov_tab_top_btn.configure(bg=BG_HOVER, fg=ACCENT_PRIMARY, font=(FONT_FAMILY, 10, "bold"))
-            self._ov_tab_dir_btn.configure(bg=BG_SUBTLE, fg=TEXT_SECONDARY, font=(FONT_FAMILY, 10))
-        else:
-            self._ov_top_frame.pack_forget()
-            self._ov_dir_frame.pack(fill="both", expand=True)
-            self._ov_tab_dir_btn.configure(bg=BG_HOVER, fg=ACCENT_PRIMARY, font=(FONT_FAMILY, 10, "bold"))
-            self._ov_tab_top_btn.configure(bg=BG_SUBTLE, fg=TEXT_SECONDARY, font=(FONT_FAMILY, 10))
+    def _update_lens_scope_styles(self) -> None:
+        for key, btn in self._lens_scope_btns.items():
+            active = key == self._lens_scope and not self._lens_custom_path
+            btn.configure(
+                bg=BG_HOVER if active else BG_SUBTLE,
+                fg=ACCENT_PRIMARY if active else TEXT_SECONDARY,
+                font=(FONT_FAMILY, 9, "bold" if active else "normal"),
+            )
+
+    def _switch_lens_scope(self, scope: str) -> None:
+        self._lens_scope = scope
+        self._lens_custom_path = ""
+        self._lens_checked.clear()
+        self._update_lens_scope_styles()
+        self._refresh_overview_tables()
 
     # -----------------------------------------------------------------------
     # Page 2: 清理文件 (Clean)
@@ -1764,6 +1873,18 @@ class ConsumerCleanToolApp(tk.Tk):
             pady=5,
             cursor="hand2",
         ).pack(side="left", padx=(8, 0))
+        tk.Button(
+            dir_btn_row,
+            text="清理本工具旧扫描索引",
+            command=self._on_clear_old_indexes,
+            font=(FONT_FAMILY, 9),
+            bg=BG_SUBTLE,
+            fg=TEXT_SECONDARY,
+            relief="flat",
+            padx=12,
+            pady=5,
+            cursor="hand2",
+        ).pack(side="right")
         self._shortcut_status_var = tk.StringVar(value="")
         tk.Label(
             dir_card,
@@ -2765,116 +2886,299 @@ class ConsumerCleanToolApp(tk.Tk):
         self._refresh_clean_candidates()
         self._status_var.set("扫描完成 · 点击「大文件排行」或进入「清理文件」查看结果")
 
+    def _lens_min_bytes(self) -> int:
+        chosen = self._lens_min_var.get()
+        for label, val in self.LENS_MIN_SIZES:
+            if label == chosen:
+                return val
+        return 0
+
     def _refresh_overview_tables(self) -> None:
-        # Top large files
-        self._ov_top_tree.delete(*self._ov_top_tree.get_children())
-        self._top_rows_by_iid.clear()
-        try:
-            top_data = self.service.occupancy_top(limit=100)
-            if isinstance(top_data, list):
-                items = top_data
-            elif isinstance(top_data, dict):
-                items = top_data.get("items") or top_data.get("files") or []
-            else:
-                items = []
-        except ServiceError:
-            items = []
+        data = self.service.space_lens_view(
+            scope=self._lens_scope,
+            path=self._lens_custom_path,
+            min_bytes=self._lens_min_bytes(),
+            limit=300,
+        )
+        self._lens_parent_path = str(data.get("parent_path", "") or "")
+        items = data.get("items", []) or []
+        self._lens_items_by_path = {str(it["path"]): it for it in items if it.get("path")}
+        self._lens_checked = {p for p in self._lens_checked if p in self._lens_items_by_path}
 
-        for row in items:
-            path = str(row.get("path", "") or "")
-            name = Path(path).name or path
-            size = int(row.get("size", 0) or 0)
-            tier = str(row.get("tier", "unknown") or "unknown")
-            status = friendly_status_for_tier(tier, can_clean=(tier == "green"))
-            iid = self._ov_top_tree.insert("", "end", values=(name, format_bytes(size), status, path))
-            self._top_rows_by_iid[iid] = row
+        # Show or hide drill-down breadcrumb bar
+        if self._lens_custom_path:
+            self._lens_crumb_label.configure(text=f"当前目录：{self._lens_custom_path}")
+            self._lens_crumb_bar.pack(fill="x", pady=(0, 6), before=self._lens_tree.master)
+        else:
+            self._lens_crumb_bar.pack_forget()
 
-        # Directory tree root
-        self._ov_dir_tree.delete(*self._ov_dir_tree.get_children())
-        self._tree_path_by_iid.clear()
-        self._tree_loaded_iids.clear()
-        try:
-            root_tree = self.service.occupancy_tree("", limit=200)
-            nodes = root_tree.get("items") or root_tree.get("children") or []
-        except ServiceError:
-            nodes = []
-        for node in nodes:
-            self._insert_dir_node("", node)
+        self._render_lens_rows(has_index=bool(data.get("has_index")), scope_label=str(data.get("scope_label", "")))
+        self._update_lens_action_bar()
 
-        if items or nodes:
+    def _render_lens_rows(self, *, has_index: Optional[bool] = None, scope_label: str = "") -> None:
+        self._lens_tree.delete(*self._lens_tree.get_children())
+        self._lens_iid_to_path.clear()
+        keyword = self._lens_search_var.get().strip().lower()
+        shown = 0
+        shown_bytes = 0
+        for path, item in self._lens_items_by_path.items():
+            owner = str(item.get("owner", "") or "")
+            name = str(item.get("name", "") or "")
+            what = str(item.get("what", "") or "")
+            if keyword and (
+                keyword not in owner.lower()
+                and keyword not in name.lower()
+                and keyword not in what.lower()
+                and keyword not in path.lower()
+            ):
+                continue
+            locked = bool(item.get("locked"))
+            mark = "🔒" if locked else ("☑" if path in self._lens_checked else "☐")
+            display_name = f"📁 {name}" if item.get("is_dir") else name
+            size = int(item.get("size", 0) or 0)
+            iid = self._lens_tree.insert(
+                "",
+                "end",
+                values=(
+                    mark,
+                    format_bytes(size),
+                    owner,
+                    display_name,
+                    what,
+                    str(item.get("action_label", "按需自选")),
+                ),
+            )
+            self._lens_iid_to_path[iid] = path
+            shown += 1
+            shown_bytes += size
+
+        if shown > 0:
+            header_lbl = scope_label or self._lens_custom_path or "当前视图"
             self._ov_count_label.configure(
-                text=f"已加载前 {len(items)} 个大文件与 {len(nodes)} 个一级目录"
+                text=f"{header_lbl} · 显示 {shown} 项，合计 {format_bytes(shown_bytes)}（按大小从高到低）"
+            )
+        elif has_index is False:
+            self._ov_count_label.configure(
+                text="请点击右上角「一键扫描 C 盘空间」，扫描后会列出每个文件夹和文件是谁的、占了多大"
             )
         else:
-            self._ov_count_label.configure(text="点击上方「扫描磁盘空间」查看 C 盘占用排行")
+            self._ov_count_label.configure(text="当前筛选条件下没有匹配项目（可调低大小门槛或清空搜索词）")
 
-    def _insert_dir_node(self, parent_iid: str, node: dict) -> None:
-        path = str(node.get("path", "") or "")
-        name = str(node.get("name", "") or Path(path).name or path)
-        size = int(node.get("size", 0) or node.get("total_bytes", 0) or 0)
-        files = int(node.get("files", 0) or node.get("file_count", 0) or 0)
-        tier = str(node.get("tier", "unknown") or "unknown")
-        status = friendly_status_for_tier(tier, can_clean=(tier == "green"))
-        iid = self._ov_dir_tree.insert(
-            parent_iid,
-            "end",
-            text=name,
-            values=(format_bytes(size), f"{files:,}", status),
+    def _on_lens_tree_click(self, event: tk.Event) -> None:
+        if self._lens_tree.identify_region(event.x, event.y) != "cell":
+            return
+        if self._lens_tree.identify_column(event.x) != "#1":
+            return
+        iid = self._lens_tree.identify_row(event.y)
+        if iid:
+            self._toggle_lens_iid(iid)
+
+    def _on_lens_space_toggle(self, _event: tk.Event) -> None:
+        sel = self._lens_tree.selection()
+        if sel:
+            self._toggle_lens_iid(sel[0])
+
+    def _toggle_lens_iid(self, iid: str) -> None:
+        path = self._lens_iid_to_path.get(iid)
+        if not path:
+            return
+        item = self._lens_items_by_path.get(path) or {}
+        if item.get("locked"):
+            self._ov_hint_var.set(f"已保护：{item.get('name', '')} 属于系统关键或本工具核心目录，禁止勾选和删除。")
+            return
+        if path in self._lens_checked:
+            self._lens_checked.remove(path)
+            mark = "☐"
+        else:
+            self._lens_checked.add(path)
+            mark = "☑"
+        vals = list(self._lens_tree.item(iid, "values"))
+        if vals:
+            vals[0] = mark
+            self._lens_tree.item(iid, values=vals)
+        self._update_lens_action_bar()
+
+    def _on_lens_tree_select(self, _event: tk.Event) -> None:
+        sel = self._lens_tree.selection()
+        if not sel:
+            return
+        path = self._lens_iid_to_path.get(sel[0], "")
+        item = self._lens_items_by_path.get(path)
+        if not item:
+            return
+        self._lens_focused_path = path
+        self._ov_hint_var.set(
+            f"【{item['owner']} · {item['name']}】删了会怎样：{item['impact']}  |  位置：{path}"
         )
-        self._tree_path_by_iid[iid] = path
-        if int(node.get("subdirs", 0) or node.get("child_dirs", 1) or 0) > 0:
-            self._ov_dir_tree.insert(iid, "end", text="加载中...", values=("", "", ""))
 
-    def _on_overview_dir_expand(self, _event: tk.Event) -> None:
-        sel = self._ov_dir_tree.focus()
-        if not sel or sel in self._tree_loaded_iids:
+    def _on_lens_tree_double_click(self, event: tk.Event) -> None:
+        # Avoid drilling down if user double-clicked the checkbox column
+        if self._lens_tree.identify_column(event.x) == "#1":
             return
-        self._tree_loaded_iids.add(sel)
-        path = self._tree_path_by_iid.get(sel, "")
-        for child in self._ov_dir_tree.get_children(sel):
-            self._ov_dir_tree.delete(child)
-        if not path:
-            return
-        try:
-            data = self.service.occupancy_tree(path, limit=200)
-            children = data.get("items") or data.get("children") or []
-        except ServiceError:
-            children = []
-        for child in children:
-            self._insert_dir_node(sel, child)
-
-    def _on_overview_top_select(self, _event: tk.Event) -> None:
-        sel = self._ov_top_tree.selection()
+        sel = self._lens_tree.selection()
         if not sel:
             return
-        row = self._top_rows_by_iid.get(sel[0]) or {}
-        path = str(row.get("path", "") or "")
-        if not path:
+        path = self._lens_iid_to_path.get(sel[0], "")
+        item = self._lens_items_by_path.get(path)
+        if not item:
             return
-        exp = self.service.explain_file(path)
-        self._ov_hint_var.set(f"{exp['name']}：{exp['safety_label']} · {exp['what']}")
+        if item.get("is_dir"):
+            self._lens_custom_path = path
+            self._lens_checked.clear()
+            self._update_lens_scope_styles()
+            self._refresh_overview_tables()
+        else:
+            _open_in_explorer(path)
 
-    def _on_overview_dir_select(self, _event: tk.Event) -> None:
-        sel = self._ov_dir_tree.selection()
-        if not sel:
+    def _lens_go_up(self) -> None:
+        if not self._lens_parent_path:
+            self._lens_reset_drill()
             return
-        path = self._tree_path_by_iid.get(sel[0], "")
-        if not path:
+        self._lens_custom_path = self._lens_parent_path
+        self._lens_checked.clear()
+        self._refresh_overview_tables()
+
+    def _lens_reset_drill(self) -> None:
+        self._lens_custom_path = ""
+        self._lens_checked.clear()
+        self._update_lens_scope_styles()
+        self._refresh_overview_tables()
+
+    def _lens_clear_selection(self) -> None:
+        self._lens_checked.clear()
+        for iid, path in self._lens_iid_to_path.items():
+            item = self._lens_items_by_path.get(path) or {}
+            if item.get("locked"):
+                continue
+            vals = list(self._lens_tree.item(iid, "values"))
+            if vals:
+                vals[0] = "☐"
+                self._lens_tree.item(iid, values=vals)
+        self._update_lens_action_bar()
+
+    def _lens_selected_items(self) -> tuple[list[dict], int]:
+        chosen: list[dict] = []
+        total = 0
+        for path in sorted(self._lens_checked):
+            item = self._lens_items_by_path.get(path)
+            if item and not item.get("locked"):
+                chosen.append(item)
+                total += int(item.get("size", 0) or 0)
+        return chosen, total
+
+    def _update_lens_action_bar(self) -> None:
+        chosen, total = self._lens_selected_items()
+        days = int(self.service.quarantine_settings().get("retention_days", 3))
+        self._lens_stash_btn.configure(text=f"放入暂存箱（可找回 · 保留 {days} 天）")
+        if chosen:
+            self._lens_selected_label.configure(
+                text=f"已选 {len(chosen)} 项（共 {format_bytes(total)}）",
+                fg=ACCENT_PRIMARY,
+            )
+        else:
+            self._lens_selected_label.configure(
+                text="已选 0 项（0 B） · 双击文件夹可下钻看内部 · 🔒 为系统关键保护",
+                fg=TEXT_SECONDARY,
+            )
+
+    def _on_lens_move_to_stash(self) -> None:
+        chosen, total = self._lens_selected_items()
+        if not chosen:
+            messagebox.showinfo("提示", "请先勾选左侧 ☐ 选择要处理的目录或文件。", parent=self)
             return
-        exp = self.service.explain_file(path)
-        self._ov_hint_var.set(f"{path}：{exp['safety_label']} · {exp['what']}")
+        personal = [it for it in chosen if it.get("action_level") == "personal_caution"]
+        if personal:
+            names = "、".join(f"{it['owner']}({it['name']})" for it in personal[:4])
+            ok = messagebox.askyesno(
+                "确认移入暂存箱",
+                f"你勾选了包含重要软件/个人数据的项目：{names}。\n\n"
+                "移入暂存箱后，对应软件可能暂时无法读取这些数据，但随时可在「恢复区」一键完整还原。\n"
+                "确定要移入暂存箱吗？",
+                parent=self,
+            )
+            if not ok:
+                return
+        payload = [{"path": it["path"], "size": it["size"]} for it in chosen]
+
+        def _done(result: Any, err: Optional[Exception]) -> None:
+            if err is not None:
+                messagebox.showerror("移入失败", str(err), parent=self)
+                return
+            res = result or {}
+            msg = str(res.get("message", ""))
+            if int(res.get("stashed", 0) or 0) > 0:
+                messagebox.showinfo("已放入暂存箱", msg, parent=self)
+            else:
+                messagebox.showwarning("未能移入", msg or "所选项目被占用或受保护。", parent=self)
+            self._lens_checked.clear()
+            self._refresh_overview_tables()
+            self._refresh_stash_view()
+            self._refresh_overview_header()
+            self._status_var.set(msg)
+
+        self._run_in_bg(
+            lambda: self.service.user_stash_items(payload),
+            _done,
+            busy_msg=f"正在将 {len(chosen)} 项（{format_bytes(total)}）移入暂存箱...",
+        )
+
+    def _on_lens_permanent_delete(self) -> None:
+        chosen, total = self._lens_selected_items()
+        if not chosen:
+            messagebox.showinfo("提示", "请先勾选左侧 ☐ 选择要永久删除的目录或文件。", parent=self)
+            return
+        days = int(self.service.quarantine_settings().get("retention_days", 3))
+        sample_names = [f"{it['owner']} / {it['name']} ({format_bytes(it['size'])})" for it in chosen]
+        dlg = PermanentDeleteDialog(
+            self,
+            count=len(chosen),
+            total_bytes=total,
+            retention_days=days,
+            from_stash=False,
+            sample_names=sample_names,
+        )
+        self.wait_window(dlg)
+        if not dlg.confirmed:
+            return
+        payload = [{"path": it["path"], "size": it["size"]} for it in chosen]
+
+        def _done(result: Any, err: Optional[Exception]) -> None:
+            if err is not None:
+                messagebox.showerror("删除失败", str(err), parent=self)
+                return
+            res = result or {}
+            purged = int(res.get("purged", 0) or 0)
+            released = int(res.get("bytes_released", 0) or 0)
+            msg = str(res.get("message", ""))
+            if purged > 0:
+                messagebox.showinfo(
+                    "永久删除完成",
+                    f"已永久删除 {purged} 项，释放空间 {format_bytes(released)}。\n{msg}",
+                    parent=self,
+                )
+            else:
+                messagebox.showwarning("未能删除", msg or "目标可能被程序占用或受保护。", parent=self)
+            self._lens_checked.clear()
+            self._refresh_overview_tables()
+            self._refresh_stash_view()
+            self._refresh_overview_header()
+            self._status_var.set(msg)
+
+        self._run_in_bg(
+            lambda: self.service.user_permanent_delete_items(payload, confirm_permanent=True),
+            _done,
+            busy_msg=f"正在永久删除 {len(chosen)} 项（{format_bytes(total)}）...",
+        )
 
     def _open_overview_selected(self) -> None:
-        if self._overview_subtab == "top":
-            sel = self._ov_top_tree.selection()
-            if sel:
-                path = str((self._top_rows_by_iid.get(sel[0]) or {}).get("path", ""))
+        sel = self._lens_tree.selection()
+        if sel:
+            path = self._lens_iid_to_path.get(sel[0], "")
+            if path:
                 _open_in_explorer(path)
-        else:
-            sel = self._ov_dir_tree.selection()
-            if sel:
-                path = self._tree_path_by_iid.get(sel[0], "")
-                _open_in_explorer(path)
+                return
+        if self._lens_custom_path:
+            _open_in_explorer(self._lens_custom_path)
 
     # -----------------------------------------------------------------------
     # Clean page logic
@@ -3484,6 +3788,7 @@ class ConsumerCleanToolApp(tk.Tk):
         self._settings_saved_var.set(f"已保存（保留 {days} 天 · 上限 {quota_label}）")
         self._refresh_stash_view()
         self._update_clean_action_bar()
+        self._update_lens_action_bar()
         self._status_var.set(f"设置已保存：暂存箱最长保留 {days} 天")
 
     def _open_data_dir(self) -> None:
@@ -3514,6 +3819,13 @@ class ConsumerCleanToolApp(tk.Tk):
             messagebox.showinfo("已添加到开始菜单", f"{msg}\n\n以后可在 Windows 开始菜单直接搜索「C盘清理助手」启动。", parent=self)
         else:
             messagebox.showwarning("创建失败", msg, parent=self)
+
+    def _on_clear_old_indexes(self) -> None:
+        res = self.service.clear_old_indexes()
+        msg = str(res.get("message", "清理完成"))
+        self._shortcut_status_var.set(msg)
+        self._status_var.set(msg)
+        messagebox.showinfo("清理旧扫描索引", msg, parent=self)
 
     def _run_dism_maintenance(self) -> None:
         if not self._dism_confirm_var.get():

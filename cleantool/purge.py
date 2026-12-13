@@ -39,6 +39,11 @@ def _same_path(a: str, b: str) -> bool:
     return normcase(normalize_path(a)) == normcase(normalize_path(b))
 
 
+def _remove_regular_file(target: str) -> None:
+    """Single deletion call site owned exclusively by cleantool.purge."""
+    os.remove(target)
+
+
 class PurgeService:
     """Explicit, entry-id-only release of quarantined bytes."""
 
@@ -267,7 +272,7 @@ class PurgeService:
                     entry={**entry, **audit, "deletable": False, "auto_select": False},
                 )
             try:
-                os.remove(target)
+                _remove_regular_file(target)
             except OSError as exc:
                 entry["error"] = f"PURGE_DELETE_FAILED: {exc}"
                 entry["updated_at"] = _now_iso()
@@ -348,3 +353,163 @@ def _now_iso() -> str:
     from datetime import datetime
 
     return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def purge_user_stash_entry(
+    user_stash,
+    entry_id: str,
+    *,
+    apply: bool = False,
+    ignore_retention: bool = True,
+) -> dict:
+    """Explicitly purge one user-staged file or folder (single deletion owner).
+
+    Walks staged directories with ``followlinks=False`` and removes regular
+    files solely through ``_remove_regular_file`` plus ``os.rmdir`` on empty
+    subdirectories, never descending into symlinks or junctions.
+    """
+    from .user_stash import UserStashError
+
+    with user_stash._lock:
+        try:
+            entry_dir, manifest = user_stash.find_entry(entry_id)
+        except UserStashError as exc:
+            return {
+                "status": "rejected",
+                "code": exc.code,
+                "message": exc.message,
+                "bytes_released": 0,
+                "deleted_anything": False,
+                "entry": None,
+            }
+        if manifest.get("status") != "quarantined":
+            return {
+                "status": "rejected",
+                "code": "NOT_QUARANTINED",
+                "message": "该条目已不在暂存状态，无需删除。",
+                "bytes_released": 0,
+                "deleted_anything": False,
+                "entry": manifest,
+            }
+        if not ignore_retention and not user_stash.is_purge_due(manifest):
+            return {
+                "status": "rejected",
+                "code": "RETENTION_NOT_DUE",
+                "message": "保留期未到。",
+                "bytes_released": 0,
+                "deleted_anything": False,
+                "entry": manifest,
+            }
+        raw_target = str(manifest.get("stash_path", "") or "")
+        target, err = try_normalize(raw_target)
+        entry_dir_text = str(entry_dir)
+        if target is None or not is_under(target, entry_dir_text) or not _same_path(os.path.dirname(target), entry_dir_text):
+            return {
+                "status": "rejected",
+                "code": "BAD_STASH_PATH",
+                "message": f"暂存路径校验失败：{err or '不在条目目录内'}",
+                "bytes_released": 0,
+                "deleted_anything": False,
+                "entry": manifest,
+            }
+        if not os.path.lexists(target):
+            return {
+                "status": "rejected",
+                "code": "STASH_MISSING",
+                "message": "暂存文件本体已不存在。",
+                "bytes_released": 0,
+                "deleted_anything": False,
+                "entry": manifest,
+            }
+        if is_reparse_point(target) or traverses_reparse(target):
+            return {
+                "status": "rejected",
+                "code": "REPARSE",
+                "message": "暂存路径存在重解析点，拒绝永久删除。",
+                "bytes_released": 0,
+                "deleted_anything": False,
+                "entry": manifest,
+            }
+
+        size = max(0, int(manifest.get("size", 0) or 0))
+        if not apply:
+            return {
+                "status": "purge_planned",
+                "code": "OK",
+                "message": f"将永久删除「{manifest.get('file_name', '')}」（{size} 字节），不可恢复。",
+                "bytes_to_release": size,
+                "bytes_released": 0,
+                "deleted_anything": False,
+                "entry": manifest,
+            }
+
+        deleted_any = False
+        try:
+            st = os.lstat(target)
+            if stat.S_ISDIR(st.st_mode):
+                for cur_root, dirs, files in os.walk(target, topdown=False, followlinks=False):
+                    # Unlink/remove symlinked subdirs without descending into them
+                    for dname in dirs:
+                        dpath = os.path.join(cur_root, dname)
+                        if not is_under(dpath, target):
+                            continue
+                        if is_reparse_point(dpath) or os.path.islink(dpath):
+                            try:
+                                os.rmdir(dpath)
+                                deleted_any = True
+                            except OSError:
+                                _remove_regular_file(dpath)
+                                deleted_any = True
+                    for fname in files:
+                        fpath = os.path.join(cur_root, fname)
+                        if not is_under(fpath, target):
+                            continue
+                        try:
+                            os.chmod(fpath, 0o666)
+                        except OSError:
+                            pass
+                        _remove_regular_file(fpath)
+                        deleted_any = True
+                    if is_under(cur_root, target):
+                        os.rmdir(cur_root)
+                        deleted_any = True
+            else:
+                try:
+                    os.chmod(target, 0o666)
+                except OSError:
+                    pass
+                _remove_regular_file(target)
+                deleted_any = True
+        except OSError as exc:
+            manifest["error"] = f"PURGE_DELETE_FAILED: {exc}"
+            manifest["updated_at"] = _now_iso()
+            try:
+                user_stash._write_manifest(entry_dir, manifest)
+            except UserStashError:
+                pass
+            return {
+                "status": "failed",
+                "code": "PURGE_DELETE_FAILED",
+                "message": f"永久删除未能完成（部分文件可能被占用）：{exc}",
+                "bytes_released": 0,
+                "deleted_anything": deleted_any,
+                "entry": manifest,
+            }
+
+        now = _now_iso()
+        manifest["status"] = "purged"
+        manifest["purged_at"] = now
+        manifest["updated_at"] = now
+        manifest["error"] = ""
+        try:
+            user_stash._write_manifest(entry_dir, manifest)
+        except UserStashError:
+            pass
+        return {
+            "status": "purged",
+            "code": "OK",
+            "message": f"已永久删除「{manifest.get('file_name', '')}」（释放 {size} 字节，不可恢复）。",
+            "bytes_released": size,
+            "deleted_anything": True,
+            "entry": manifest,
+        }
