@@ -3614,6 +3614,38 @@ class ConsumerCleanToolApp(tk.Tk):
         if not eids:
             messagebox.showinfo("提示", "请先勾选左侧 ☐ 选择要还原的文件。", parent=self)
             return
+        selected_rows = [self._stash_items.get(eid) or {} for eid in eids]
+        unrestorable = [r for r in selected_rows if not r.get("can_restore", True)]
+        if unrestorable:
+            sample = str(unrestorable[0].get("stash_path") or unrestorable[0].get("original_path") or "")
+            messagebox.showwarning(
+                "需人工核对",
+                (
+                    f"所选条目中有 {len(unrestorable)} 项处于「需人工核对」状态（如缺少清单或曾异常中断）。\n"
+                    "软件已为您原样保留这些数据，未做自动删除或覆盖。\n"
+                    + (f"保留位置：{sample}\n" if sample else "")
+                    + "请先取消勾选这些条目，或直接打开保留目录人工确认取回。"
+                ),
+                parent=self,
+            )
+            return
+        legacy_rows = [r for r in selected_rows if r.get("integrity_status") == "legacy_unverified"]
+        allow_legacy = False
+        if legacy_rows:
+            allow_legacy = bool(
+                messagebox.askyesno(
+                    "旧版暂存数据核对确认",
+                    (
+                        f"所选条目中有 {len(legacy_rows)} 项来自旧版暂存箱（缺少 SHA-256 完整性记录，"
+                        "无法自动校验暂存期间是否曾被外部修改）。\n\n"
+                        "是否已完成人工核对并继续原样还原？\n"
+                        "（选择「否」将保持现有暂存数据不变）"
+                    ),
+                    parent=self,
+                )
+            )
+            if not allow_legacy:
+                return
 
         def _done(result: Any, err: Optional[Exception]) -> None:
             if err is not None:
@@ -3627,7 +3659,11 @@ class ConsumerCleanToolApp(tk.Tk):
             self._refresh_overview_header()
             self._status_var.set(msg)
 
-        self._run_in_bg(lambda: self.service.stash_restore(eids), _done, busy_msg=f"正在还原 {len(eids)} 个文件...")
+        self._run_in_bg(
+            lambda: self.service.stash_restore(eids, allow_unverified_legacy=allow_legacy),
+            _done,
+            busy_msg=f"正在还原 {len(eids)} 个文件...",
+        )
 
     def _on_stash_purge_selected(self) -> None:
         eids = sorted(self._stash_checked)
@@ -3666,8 +3702,14 @@ class ConsumerCleanToolApp(tk.Tk):
             self._refresh_overview_header()
             self._status_var.set(msg or "已永久删除所选暂存文件")
 
+        selected_rows = [self._stash_items.get(eid) or {} for eid in eids]
+        has_legacy = any(r.get("integrity_status") == "legacy_unverified" for r in selected_rows)
         self._run_in_bg(
-            lambda: self.service.stash_purge_permanent(eids, confirm_permanent=True),
+            lambda: self.service.stash_purge_permanent(
+                eids,
+                confirm_permanent=True,
+                allow_unverified_legacy=has_legacy,
+            ),
             _done,
             busy_msg=f"正在永久删除 {len(eids)} 个暂存文件...",
         )

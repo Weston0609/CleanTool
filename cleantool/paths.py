@@ -136,10 +136,16 @@ def normalize_path(raw: str) -> str:
     """Canonical absolute Windows path: no short names, no dot segments, no trailing slash."""
     if not isinstance(raw, str):
         raise TypeError("path must be a string")
-    path = raw.strip()
+    if not raw or not raw.strip():
+        raise ValueError("empty path")
+    # Strip line breaks / tabs and matching outer quotes, while preserving
+    # trailing spaces on path components so Win32 alias ambiguity is rejected
+    # explicitly by _reject_ambiguous_components() rather than silently trimmed.
+    path = raw.strip("\r\n\t")
     if len(path) >= 2 and path[0] == path[-1] and path[0] in ('"', "'"):
-        path = path[1:-1].strip()
-    if not path:
+        path = path[1:-1]
+    path = path.lstrip(" ")
+    if not path or not path.strip():
         raise ValueError("empty path")
     if "\x00" in path:
         raise ValueError("path contains NUL")

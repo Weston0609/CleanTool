@@ -178,11 +178,13 @@ class BatchService:
         seen: set[str] = set()
         unique: list[str] = []
         for raw in inputs:
-            value = raw.strip()
             if kind == "quarantine":
+                # Preserve trailing ASCII spaces on paths so normalize_path fails closed.
+                value = raw.strip("\r\n\t")
                 normalized, _error = try_normalize(value)
                 key = normcase(normalized) if normalized else value
             else:
+                value = raw.strip()
                 key = value
             if key in seen:
                 continue

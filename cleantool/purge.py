@@ -39,9 +39,75 @@ def _same_path(a: str, b: str) -> bool:
     return normcase(normalize_path(a)) == normcase(normalize_path(b))
 
 
+def _extended(path: str) -> str:
+    if os.name != "nt":
+        return path
+    if path.startswith("\\\\?\\"):
+        return path
+    if path.startswith("\\\\"):
+        return "\\\\?\\UNC\\" + path[2:]
+    return "\\\\?\\" + path
+
+
 def _remove_regular_file(target: str) -> None:
     """Single deletion call site owned exclusively by cleantool.purge."""
-    os.remove(target)
+    os.remove(_extended(target))
+
+
+def _safe_collect_tree_for_purge(target: str) -> tuple[list[str], list[str]]:
+    """Collect regular files and subdirectories under ``target`` without ever
+    entering a symlink, NTFS Junction, or any other reparse point.
+
+    Fails closed (raises UserStashError) before any deletion occurs if any
+    nested reparse point or unsupported filesystem object is encountered.
+    """
+    from .user_stash import MAX_TREE_HASH_FILES, UserStashError
+
+    files: list[str] = []
+    dirs_preorder: list[str] = [target]
+    stack: list[str] = [target]
+    seen = 0
+    while stack:
+        current = stack.pop()
+        if is_reparse_point(current) or traverses_reparse(current):
+            raise UserStashError(
+                "REPARSE_DESCENDANT",
+                f"暂存目录路径包含重解析点（{current}），严禁穿透删除。",
+            )
+        try:
+            with os.scandir(_extended(current)) as it:
+                for entry in it:
+                    seen += 1
+                    if seen > MAX_TREE_HASH_FILES:
+                        raise UserStashError(
+                            "TOO_MANY_FILES",
+                            f"暂存目录条目数超过安全上限（{MAX_TREE_HASH_FILES}），拒绝递归删除。",
+                        )
+                    child = os.path.join(current, entry.name)
+                    if not is_under(child, target):
+                        raise UserStashError("BAD_STASH_PATH", f"子项逃逸暂存根目录：{child}")
+                    if entry.is_symlink() or is_reparse_point(child):
+                        raise UserStashError(
+                            "REPARSE_DESCENDANT",
+                            f"暂存目录内包含符号链接/NTFS 联接点（{child}），拒绝递归删除以防误删外部文件。",
+                        )
+                    try:
+                        est = entry.stat(follow_symlinks=False)
+                    except OSError as exc:
+                        raise UserStashError("STAT_FAILED", f"无法读取子项属性（{child}）：{exc}") from exc
+                    if stat.S_ISDIR(est.st_mode):
+                        dirs_preorder.append(child)
+                        stack.append(child)
+                    elif stat.S_ISREG(est.st_mode):
+                        files.append(child)
+                    else:
+                        raise UserStashError("UNSUPPORTED_TYPE", f"暂存目录含不支持对象：{child}")
+        except UserStashError:
+            raise
+        except OSError as exc:
+            raise UserStashError("SCAN_FAILED", f"无法读取暂存目录内容（{current}）：{exc}") from exc
+    dirs_bottom_up = list(reversed(dirs_preorder))
+    return files, dirs_bottom_up
 
 
 class PurgeService:
@@ -360,17 +426,69 @@ def purge_user_stash_entry(
     entry_id: str,
     *,
     apply: bool = False,
-    ignore_retention: bool = True,
+    ignore_retention: bool = False,
+    allow_unverified_legacy: bool = False,
 ) -> dict:
     """Explicitly purge one user-staged file or folder (single deletion owner).
 
-    Walks staged directories with ``followlinks=False`` and removes regular
-    files solely through ``_remove_regular_file`` plus ``os.rmdir`` on empty
-    subdirectories, never descending into symlinks or junctions.
+    Fail-closed by default: dry-run (apply=False), retention-gated
+    (ignore_retention=False), SHA-256 verified, and strictly refuses any
+    directory containing nested symlinks or NTFS Junctions before removing
+    a single byte.
     """
     from .user_stash import UserStashError
 
+    clean_id = str(entry_id or "").strip()
+    if not clean_id or not all(ch.isalnum() or ch in "-_" for ch in clean_id):
+        return {
+            "status": "rejected",
+            "code": "BAD_ENTRY_ID",
+            "message": "entry_id 不合法。",
+            "bytes_released": 0,
+            "deleted_anything": False,
+            "entry": None,
+        }
     with user_stash._lock:
+        if not os.path.isdir(user_stash.root):
+            return {
+                "status": "rejected",
+                "code": "ENTRY_NOT_FOUND",
+                "message": "用户暂存箱中找不到该条目。",
+                "bytes_released": 0,
+                "deleted_anything": False,
+                "entry": None,
+            }
+        try:
+            with user_stash._process_lock():
+                return _purge_user_stash_entry_locked(
+                    user_stash,
+                    entry_id,
+                    apply=apply,
+                    ignore_retention=ignore_retention,
+                    allow_unverified_legacy=allow_unverified_legacy,
+                )
+        except UserStashError as exc:
+            return {
+                "status": "rejected",
+                "code": exc.code,
+                "message": exc.message,
+                "bytes_released": 0,
+                "deleted_anything": False,
+                "entry": None,
+            }
+
+
+def _purge_user_stash_entry_locked(
+    user_stash,
+    entry_id: str,
+    *,
+    apply: bool,
+    ignore_retention: bool,
+    allow_unverified_legacy: bool,
+) -> dict:
+    from .user_stash import UserStashError
+
+    if True:
         try:
             entry_dir, manifest = user_stash.find_entry(entry_id)
         except UserStashError as exc:
@@ -386,7 +504,7 @@ def purge_user_stash_entry(
             return {
                 "status": "rejected",
                 "code": "NOT_QUARANTINED",
-                "message": "该条目已不在暂存状态，无需删除。",
+                "message": f"该条目当前状态为 {manifest.get('status')}，不是 quarantined，拒绝永久删除。",
                 "bytes_released": 0,
                 "deleted_anything": False,
                 "entry": manifest,
@@ -395,7 +513,7 @@ def purge_user_stash_entry(
             return {
                 "status": "rejected",
                 "code": "RETENTION_NOT_DUE",
-                "message": "保留期未到。",
+                "message": "保留期未到或移动时间未知，拒绝永久删除。",
                 "bytes_released": 0,
                 "deleted_anything": False,
                 "entry": manifest,
@@ -412,7 +530,8 @@ def purge_user_stash_entry(
                 "deleted_anything": False,
                 "entry": manifest,
             }
-        if not os.path.lexists(target):
+        ext_target = _extended(target)
+        if not os.path.lexists(ext_target):
             return {
                 "status": "rejected",
                 "code": "STASH_MISSING",
@@ -431,6 +550,29 @@ def purge_user_stash_entry(
                 "entry": manifest,
             }
 
+        # Verify integrity and reject nested NTFS Junctions/symlinks BEFORE deletion (H0 + M3)
+        ok_int, int_code, int_msg = user_stash.verify_entry_integrity(manifest, target)
+        if not ok_int:
+            if int_code == "LEGACY_UNVERIFIED":
+                if not allow_unverified_legacy:
+                    return {
+                        "status": "rejected",
+                        "code": "LEGACY_UNVERIFIED_REVIEW_REQUIRED",
+                        "message": int_msg,
+                        "bytes_released": 0,
+                        "deleted_anything": False,
+                        "entry": manifest,
+                    }
+            else:
+                return {
+                    "status": "rejected",
+                    "code": int_code,
+                    "message": int_msg,
+                    "bytes_released": 0,
+                    "deleted_anything": False,
+                    "entry": manifest,
+                }
+
         size = max(0, int(manifest.get("size", 0) or 0))
         if not apply:
             return {
@@ -445,44 +587,87 @@ def purge_user_stash_entry(
 
         deleted_any = False
         try:
-            st = os.lstat(target)
+            st = os.lstat(ext_target)
             if stat.S_ISDIR(st.st_mode):
-                for cur_root, dirs, files in os.walk(target, topdown=False, followlinks=False):
-                    # Unlink/remove symlinked subdirs without descending into them
-                    for dname in dirs:
-                        dpath = os.path.join(cur_root, dname)
-                        if not is_under(dpath, target):
-                            continue
-                        if is_reparse_point(dpath) or os.path.islink(dpath):
-                            try:
-                                os.rmdir(dpath)
-                                deleted_any = True
-                            except OSError:
-                                _remove_regular_file(dpath)
-                                deleted_any = True
-                    for fname in files:
-                        fpath = os.path.join(cur_root, fname)
-                        if not is_under(fpath, target):
-                            continue
-                        try:
-                            os.chmod(fpath, 0o666)
-                        except OSError:
-                            pass
-                        _remove_regular_file(fpath)
-                        deleted_any = True
-                    if is_under(cur_root, target):
-                        os.rmdir(cur_root)
-                        deleted_any = True
-            else:
+                # Phase 1: pre-flight collect all regular files & dirs without descending any reparse point
+                files_to_remove, dirs_bottom_up = _safe_collect_tree_for_purge(target)
+                # Phase 2: remove regular files, then empty subdirs bottom-up
+                for fpath in files_to_remove:
+                    if not is_under(fpath, target) or is_reparse_point(fpath):
+                        raise UserStashError("REPARSE_DESCENDANT", f"删除前复检发现非法/重解析路径：{fpath}")
+                    try:
+                        os.chmod(_extended(fpath), 0o666)
+                    except OSError:
+                        pass
+                    _remove_regular_file(fpath)
+                    deleted_any = True
+                for dpath in dirs_bottom_up:
+                    if not is_under(dpath, target) or is_reparse_point(dpath):
+                        raise UserStashError("REPARSE_DESCENDANT", f"删除前复检发现非法/重解析目录：{dpath}")
+                    os.rmdir(_extended(dpath))
+                    deleted_any = True
+            elif stat.S_ISREG(st.st_mode):
                 try:
-                    os.chmod(target, 0o666)
+                    os.chmod(ext_target, 0o666)
                 except OSError:
                     pass
                 _remove_regular_file(target)
                 deleted_any = True
+            else:
+                return {
+                    "status": "rejected",
+                    "code": "UNSUPPORTED_TYPE",
+                    "message": "暂存对象不是普通文件或普通目录，拒绝删除。",
+                    "bytes_released": 0,
+                    "deleted_anything": False,
+                    "entry": manifest,
+                }
+        except UserStashError as exc:
+            if deleted_any:
+                manifest["status"] = "needs_review"
+                manifest["error"] = f"PARTIAL_PURGE_FAILED: {exc.code}: {exc.message}"
+                manifest["updated_at"] = _now_iso()
+                try:
+                    user_stash._write_manifest(entry_dir, manifest)
+                except UserStashError:
+                    pass
+                return {
+                    "status": "needs_review",
+                    "code": "PARTIAL_PURGE_FAILED",
+                    "message": f"永久删除中途因安全复检中止（已有部分内容被删除，已标记需人工核对）：{exc.message}",
+                    "bytes_released": 0,
+                    "deleted_anything": True,
+                    "entry": manifest,
+                }
+            return {
+                "status": "rejected",
+                "code": exc.code,
+                "message": exc.message,
+                "bytes_released": 0,
+                "deleted_anything": False,
+                "entry": manifest,
+            }
         except OSError as exc:
+            now_err = _now_iso()
+            if deleted_any:
+                # Partial directory deletion occurred: transition to needs_review (M2)
+                manifest["status"] = "needs_review"
+                manifest["error"] = f"PARTIAL_PURGE_FAILED: {exc}"
+                manifest["updated_at"] = now_err
+                try:
+                    user_stash._write_manifest(entry_dir, manifest)
+                except UserStashError:
+                    pass
+                return {
+                    "status": "needs_review",
+                    "code": "PARTIAL_PURGE_FAILED",
+                    "message": f"目录永久删除中途失败（部分文件已删除，条目已标记为需人工核对）：{exc}",
+                    "bytes_released": 0,
+                    "deleted_anything": True,
+                    "entry": manifest,
+                }
             manifest["error"] = f"PURGE_DELETE_FAILED: {exc}"
-            manifest["updated_at"] = _now_iso()
+            manifest["updated_at"] = now_err
             try:
                 user_stash._write_manifest(entry_dir, manifest)
             except UserStashError:
@@ -490,9 +675,9 @@ def purge_user_stash_entry(
             return {
                 "status": "failed",
                 "code": "PURGE_DELETE_FAILED",
-                "message": f"永久删除未能完成（部分文件可能被占用）：{exc}",
+                "message": f"永久删除未能完成（文件或目录可能被占用，未删除任何内容）：{exc}",
                 "bytes_released": 0,
-                "deleted_anything": deleted_any,
+                "deleted_anything": False,
                 "entry": manifest,
             }
 
@@ -503,8 +688,16 @@ def purge_user_stash_entry(
         manifest["error"] = ""
         try:
             user_stash._write_manifest(entry_dir, manifest)
-        except UserStashError:
-            pass
+        except UserStashError as exc:
+            # Never silently swallow manifest finalize failures (M1)
+            return {
+                "status": "needs_review",
+                "code": "MANIFEST_FINALIZE_FAILED",
+                "message": f"文件已永久删除（释放 {size} 字节），但更新暂存清单失败（需核对）：{exc.message}",
+                "bytes_released": size,
+                "deleted_anything": True,
+                "entry": manifest,
+            }
         return {
             "status": "purged",
             "code": "OK",

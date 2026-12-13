@@ -1694,15 +1694,26 @@ class ScanService:
 
     def reconcile_quarantine(self) -> dict:
         result = self._quarantine.reconcile()
+        try:
+            user_rec = self._user_stash.reconcile()
+        except Exception as exc:  # noqa: BLE001
+            user_rec = {
+                "schema": "cleantool.user_stash.reconcile.v1",
+                "errors": [str(exc)],
+                "orphan_count": 0,
+                "changed_entries": 0,
+                "deleted_anything": False,
+            }
+        result["user_stash"] = user_rec
         with self._lock:
             self._quarantine_reconcile = result
-        if result.get("changed_entries") or result.get("errors"):
+        if result.get("changed_entries") or result.get("errors") or user_rec.get("changed_entries") or user_rec.get("orphan_count"):
             self._log_event(
                 "quarantine_reconciled",
-                level="warning" if result.get("errors") else "info",
-                changed_entries=result.get("changed_entries", 0),
-                orphans=result.get("orphan_count", 0),
-                errors=len(result.get("errors", [])),
+                level="warning" if (result.get("errors") or user_rec.get("orphan_count")) else "info",
+                changed_entries=int(result.get("changed_entries", 0)) + int(user_rec.get("changed_entries", 0)),
+                orphans=int(result.get("orphan_count", 0)) + int(user_rec.get("orphan_count", 0)),
+                errors=len(result.get("errors", [])) + len(user_rec.get("errors", [])),
             )
         return result
 
@@ -3017,29 +3028,55 @@ class ScanService:
                     expired_count += 1
                     expired_bytes += size
         # Also include user-chosen files & folders staged from Space Lens
-        for raw in self._user_stash.list_entries(status="quarantined"):
+        # (including needs_review & crash-orphan items so nothing silently vanishes)
+        for raw in self._user_stash.list_entries(include_orphans=True):
+            u_status = str(raw.get("status", "") or "")
+            if u_status not in ("quarantined", "needs_review", "pending"):
+                continue
             size = max(0, int(raw.get("size", 0) or 0))
             is_expired, rem_sec, rem_text = self._stash_remaining_info(self._user_stash, raw)
             kind = str(raw.get("kind", "file") or "file")
             original_path = str(raw.get("original_path", "") or "")
             fname = str(raw.get("file_name", "") or Path(original_path).name or original_path)
-            display_name = f"[文件夹] {fname}" if kind == "dir" else fname
+            display_name = f"[文件夹] {fname}" if (kind == "dir" and not fname.startswith("[")) else fname
+            integrity_status = str(raw.get("integrity_status", "legacy_unverified") or "legacy_unverified")
+            is_orphan = bool(raw.get("orphan", False))
+            if u_status == "needs_review" or is_orphan:
+                status_label = "需人工核对（原样保留）"
+                can_restore = False
+                can_purge = False
+            elif u_status == "pending":
+                status_label = "中断待对账（请先核对）"
+                can_restore = False
+                can_purge = False
+            elif integrity_status == "legacy_unverified":
+                status_label = "旧版暂存（无哈希·需核对）"
+                can_restore = True
+                # Never auto-include unverified legacy items in one-click expired purge
+                can_purge = False
+            else:
+                status_label = "已暂存（已校验·可还原）"
+                can_restore = True
+                can_purge = True
             item = {
                 "entry_id": str(raw.get("entry_id", "") or ""),
                 "bucket": "user",
                 "kind": kind,
-                "original_path": original_path,
+                "original_path": original_path or str(raw.get("stash_path", "") or ""),
+                "stash_path": str(raw.get("stash_path", "") or ""),
                 "file_name": display_name,
                 "size": size,
-                "status": "quarantined",
-                "status_label": "已暂存（可还原）",
+                "status": u_status,
+                "status_label": status_label,
+                "integrity_status": integrity_status,
+                "orphan": is_orphan,
                 "moved_at": str(raw.get("moved_at", "") or ""),
                 "purge_after_utc": str(self._user_stash.purge_after_utc(raw) or ""),
-                "is_expired": is_expired,
+                "is_expired": is_expired if u_status == "quarantined" else False,
                 "remaining_seconds": rem_sec,
-                "remaining_text": rem_text,
-                "can_restore": True,
-                "can_purge": True,
+                "remaining_text": rem_text if u_status == "quarantined" else "需人工核对",
+                "can_restore": can_restore,
+                "can_purge": can_purge,
                 "rule_id": "",
                 "rule_title": str(raw.get("owner") or "自选文件/目录"),
                 "what": str(raw.get("what") or "你在「空间透视」中手动移入暂存箱的项目。"),
@@ -3048,7 +3085,7 @@ class ScanService:
             }
             items.append(item)
             total_bytes += size
-            if is_expired:
+            if item["is_expired"] and item["can_purge"]:
                 expired_count += 1
                 expired_bytes += size
         items.sort(key=lambda row: (not row["is_expired"], row["moved_at"]), reverse=False)
@@ -3085,7 +3122,12 @@ class ScanService:
         except UserStashError:
             return None
 
-    def stash_restore(self, entry_ids: Iterable[str]) -> dict:
+    def stash_restore(
+        self,
+        entry_ids: Iterable[str],
+        *,
+        allow_unverified_legacy: bool = False,
+    ) -> dict:
         """Restore one or more stashed entries back to their original locations."""
         ids = [str(x).strip() for x in entry_ids if str(x).strip()]
         if not ids:
@@ -3132,7 +3174,10 @@ class ScanService:
                     )
                     continue
                 if bucket == "user":
-                    res = self._user_stash.restore(eid)
+                    res = self._user_stash.restore(
+                        eid,
+                        allow_unverified_legacy=allow_unverified_legacy,
+                    )
                 else:
                     qsvc = self._quarantine if bucket == "green" else self._yellow_quarantine
                     res = qsvc.restore(eid, apply=True)
@@ -3163,7 +3208,11 @@ class ScanService:
         }
 
     def stash_purge_permanent(
-        self, entry_ids: Iterable[str], *, confirm_permanent: bool = False
+        self,
+        entry_ids: Iterable[str],
+        *,
+        confirm_permanent: bool = False,
+        allow_unverified_legacy: bool = False,
     ) -> dict:
         """Permanently delete user-confirmed stashed entries (irreversible)."""
         ids = [str(x).strip() for x in entry_ids if str(x).strip()]
@@ -3227,7 +3276,11 @@ class ScanService:
                     continue
                 if bucket == "user":
                     res = purge_user_stash_entry(
-                        self._user_stash, eid, apply=True, ignore_retention=True
+                        self._user_stash,
+                        eid,
+                        apply=True,
+                        ignore_retention=True,
+                        allow_unverified_legacy=allow_unverified_legacy,
                     )
                 else:
                     psvc = self._purge if bucket == "green" else self._yellow_purge
@@ -3669,13 +3722,13 @@ class ScanService:
         normalized: list[tuple[str, Optional[int]]] = []
         for entry in items:
             if isinstance(entry, dict):
-                p = str(entry.get("path", "") or "").strip()
+                p = str(entry.get("path", "") or "").strip("\r\n\t")
                 sz = entry.get("size")
                 normalized.append((p, int(sz) if sz is not None else None))
             else:
-                p = str(entry or "").strip()
+                p = str(entry or "").strip("\r\n\t")
                 normalized.append((p, None))
-        normalized = [(p, sz) for p, sz in normalized if p]
+        normalized = [(p, sz) for p, sz in normalized if p.strip()]
         if not normalized:
             return {
                 "status": "rejected",
