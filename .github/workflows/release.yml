@@ -1,9 +1,9 @@
-name: Build & Release CleanTool
+name: Build, Verify & Release CleanTool
 
 on:
   push:
     tags:
-      - "v*"
+      - "release-*"
   workflow_dispatch:
     inputs:
       channel:
@@ -15,6 +15,14 @@ on:
           - stable
           - beta
           - canary
+      signing_policy:
+        description: "SignPath policy when SIGNPATH_ENABLED=true (test-signing or release-signing)"
+        required: true
+        default: "test-signing"
+        type: choice
+        options:
+          - test-signing
+          - release-signing
       notes:
         description: "Release notes written into latest.json"
         required: false
@@ -22,87 +30,261 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  build-windows-release:
+  # Job 1: Run full test suite + selfcheck, compile CleanTool.exe & prepare unsigned staging folder
+  build-and-test:
     runs-on: windows-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    outputs:
+      tool_version: ${{ steps.meta.outputs.ver }}
+      exe_artifact_id: ${{ steps.upload-exe.outputs.artifact-id }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12.6
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.6"
+
+      - name: Run full unit test suite & rule selfcheck
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python main.py selfcheck
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Prepare unsigned portable release directory (Phase 1)
+        id: meta
+        shell: pwsh
+        run: |
+          $ver = (python -c "from cleantool.version import TOOL_VERSION; print(TOOL_VERSION)").Trim()
+          if (-not $ver) { throw "Failed to read TOOL_VERSION" }
+          "ver=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          python tools/build_embeddable.py --release --prepare-only
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $pkgDir = "release/CleanTool-$ver-embed-win64"
+          if (-not (Test-Path -LiteralPath "$pkgDir/CleanTool.exe")) {
+            throw "CleanTool.exe missing after prepare-only build"
+          }
+          if (Get-ChildItem -Path $pkgDir -Filter "*nmakehlp*" -Recurse) {
+            throw "Unexpected Tcl nmake helper binary bundled in release directory"
+          }
+
+      - name: Upload full unsigned staging directory
+        uses: actions/upload-artifact@v4
+        with:
+          name: cleantool-unsigned-stage
+          path: release/CleanTool-${{ steps.meta.outputs.ver }}-embed-win64
+          retention-days: 3
+
+      - name: Upload ONLY CleanTool.exe for SignPath origin-verified signing
+        id: upload-exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: cleantool-exe-unsigned
+          path: release/CleanTool-${{ steps.meta.outputs.ver }}-embed-win64/CleanTool.exe
+          retention-days: 3
+
+  # Job 2: Optional SignPath cloud-HSM signing (activates only when vars.SIGNPATH_ENABLED == 'true')
+  # Zero private keys / PFX files ever exist in the repo, secrets, or runners.
+  sign-with-signpath:
+    needs: build-and-test
+    if: ${{ vars.SIGNPATH_ENABLED == 'true' }}
+    runs-on: windows-latest
+    steps:
+      - name: Submit CleanTool.exe to SignPath Foundation
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'cleantool' }}
+          signing-policy-slug: ${{ startsWith(github.ref, 'refs/tags/release-') && 'release-signing' || (inputs.signing_policy || 'test-signing') }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIG_SLUG || 'cleantool-launcher-zip' }}
+          github-artifact-id: ${{ needs.build-and-test.outputs.exe_artifact_id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 600
+          output-artifact-directory: signed-out
+
+      - name: Dual Authenticode verification (Get-AuthenticodeSignature + signtool verify)
+        shell: pwsh
+        run: |
+          $signedExe = Get-ChildItem -Path "signed-out" -Filter "CleanTool.exe" -Recurse | Select-Object -First 1
+          if (-not $signedExe) { throw "Signed CleanTool.exe not found in signed-out" }
+
+          $sig = Get-AuthenticodeSignature -LiteralPath $signedExe.FullName
+          Write-Host "Status=$($sig.Status) Subject=$($sig.SignerCertificate.Subject) TSA=$($sig.TimeStamperCertificate.Subject)"
+          if ($sig.Status -ne 'Valid') { throw "Authenticode signature invalid: $($sig.Status)" }
+          if (-not $sig.TimeStamperCertificate) { throw "Missing RFC-3161 timestamp on CleanTool.exe" }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $sig.SignerCertificate.Subject -notmatch 'SignPath Foundation') {
+            throw "Unexpected signer for production tag release: $($sig.SignerCertificate.Subject)"
+          }
+
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) { throw "Windows SDK signtool.exe not found on runner" }
+          & $signtool.FullName verify /pa /v /all $signedExe.FullName
+          if ($LASTEXITCODE -ne 0) { throw "signtool verify failed with exit code $LASTEXITCODE" }
+
+          New-Item -ItemType Directory -Force -Path "signed-exe-stage" | Out-Null
+          Copy-Item -Force $signedExe.FullName "signed-exe-stage/CleanTool.exe"
+
+      - name: Upload verified signed CleanTool.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: cleantool-exe-signed
+          path: signed-exe-stage/CleanTool.exe
+          retention-days: 3
+
+  # Job 3: Replace signed EXE (if enabled), regenerate SHA256SUMS + ZIP + .sha256, verify in clean env
+  finalize-and-verify:
+    needs: [build-and-test, sign-with-signpath]
+    if: ${{ always() && needs.build-and-test.result == 'success' && (needs.sign-with-signpath.result == 'success' || needs.sign-with-signpath.result == 'skipped') }}
+    runs-on: windows-latest
+    permissions:
+      contents: write
     env:
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.12
+      - name: Set up Python 3.12.6
         uses: actions/setup-python@v5
         with:
           python-version: "3.12.6"
 
-      - name: Run full unit test suite & selfcheck
-        shell: pwsh
-        run: |
-          python -m unittest discover -s tests
-          python main.py selfcheck
+      - name: Download unsigned staging directory
+        uses: actions/download-artifact@v4
+        with:
+          name: cleantool-unsigned-stage
+          path: release/CleanTool-${{ needs.build-and-test.outputs.tool_version }}-embed-win64
 
-      - name: Build CleanTool.exe portable release package
+      - name: Download signed CleanTool.exe (when SignPath enabled)
+        if: ${{ needs.sign-with-signpath.result == 'success' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: cleantool-exe-signed
+          path: signed-exe-in
+
+      - name: Finalize SHA256SUMS.txt, ZIP archive, .zip.sha256 & latest.json (Phase 2)
         shell: pwsh
-        env:
-          CLEANTOOL_SIGN_PFX_B64: ${{ secrets.CLEANTOOL_SIGN_PFX_B64 }}
-          CLEANTOOL_SIGN_PASSWORD: ${{ secrets.CLEANTOOL_SIGN_PASSWORD }}
         run: |
+          $ver = "${{ needs.build-and-test.outputs.tool_version }}"
+          $pkgDir = "release/CleanTool-$ver-embed-win64"
+          $signedEnabled = ("${{ needs.sign-with-signpath.result }}" -eq "success")
+          if ($signedEnabled) {
+            Copy-Item -Force "signed-exe-in/CleanTool.exe" "$pkgDir/CleanTool.exe"
+          }
+
           $tag = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { "dev-$($env:GITHUB_SHA.Substring(0, 7))" }
           $channel = if ("${{ inputs.channel }}") { "${{ inputs.channel }}" } else { "stable" }
-          $ver = python -c "from cleantool.version import TOOL_VERSION; print(TOOL_VERSION)"
           $zipName = "CleanTool-$ver-embed-win64.zip"
           $repoUrl = "https://github.com/$env:GITHUB_REPOSITORY"
           $downloadUrl = "$repoUrl/releases/download/$tag/$zipName"
           $releasePageUrl = "$repoUrl/releases/tag/$tag"
           $notes = if ("${{ inputs.notes }}") { "${{ inputs.notes }}" } else { "CleanTool $ver 开源便携版（双击 CleanTool.exe 即可使用）" }
 
-          $buildArgs = @(
+          $finArgs = @(
             "tools/build_embeddable.py",
             "--release",
+            "--finalize-dir", $pkgDir,
             "--channel", $channel,
             "--download-url", $downloadUrl,
             "--release-page-url", $releasePageUrl,
             "--notes", $notes
           )
-
-          $tmpPfx = $null
-          try {
-            if ($env:CLEANTOOL_SIGN_PFX_B64) {
-              $tmpPfx = Join-Path $env:RUNNER_TEMP "cleantool-signing.pfx"
-              [IO.File]::WriteAllBytes($tmpPfx, [Convert]::FromBase64String($env:CLEANTOOL_SIGN_PFX_B64))
-              $buildArgs += @("--sign", "--pfx", $tmpPfx)
-            }
-            python @buildArgs
-          } finally {
-            if ($tmpPfx -and (Test-Path -LiteralPath $tmpPfx)) {
-              Remove-Item -LiteralPath $tmpPfx -Force
+          if ($signedEnabled) {
+            $finArgs += "--require-signed"
+            if ($env:GITHUB_REF_TYPE -eq "tag") {
+              $finArgs += @("--require-signer", "SignPath Foundation")
             }
           }
+          python @finArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-          $pkgDir = "release/CleanTool-$ver-embed-win64"
-          python main.py verify-install --dir $pkgDir
-          python main.py check-update --source "release/latest.json" --channel $channel
+      - name: Clean-environment packaged EXE, SHA-256 & smoke verification
+        shell: pwsh
+        run: |
+          $ver = "${{ needs.build-and-test.outputs.tool_version }}"
+          $zipPath = (Resolve-Path "release/CleanTool-$ver-embed-win64.zip").Path
+          $shaPath = (Resolve-Path "release/CleanTool-$ver-embed-win64.zip.sha256").Path
+          $expectedSha = ((Get-Content -LiteralPath $shaPath -Raw).Trim() -split '\s+')[0].ToLower()
+          $actualSha = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLower()
+          if ($actualSha -ne $expectedSha) {
+            throw "Archive SHA-256 mismatch: $actualSha != $expectedSha"
+          }
 
-      - name: Upload build artifacts
+          $sandbox = Join-Path $env:RUNNER_TEMP "cleantool-clean-verify"
+          if (Test-Path -LiteralPath $sandbox) { Remove-Item -Recurse -Force -LiteralPath $sandbox }
+          $extractDir = Join-Path $sandbox "extract"
+          $up = Join-Path $sandbox "UserProfile"
+          New-Item -ItemType Directory -Force -Path $extractDir, "$up\AppData\Local", "$up\AppData\Roaming", "$sandbox\Temp" | Out-Null
+          Expand-Archive -LiteralPath $zipPath -DestinationPath $extractDir -Force
+          $pkgRoot = Join-Path $extractDir "CleanTool-$ver-embed-win64"
+
+          # Verify built-in smoke suite on extracted _internal
+          python tools/smoke_embeddable.py --dir "$pkgRoot\_internal"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          # Run CleanTool.exe & bundled runtime with stripped PATH (no external Python)
+          $oldPath = $env:PATH
+          $oldUp = $env:USERPROFILE
+          $oldLocal = $env:LOCALAPPDATA
+          $oldApp = $env:APPDATA
+          try {
+            $env:PATH = "C:\Windows\System32;C:\Windows"
+            $env:USERPROFILE = $up
+            $env:LOCALAPPDATA = "$up\AppData\Local"
+            $env:APPDATA = "$up\AppData\Roaming"
+
+            & "$pkgRoot\CleanTool.exe" --version
+            if ($LASTEXITCODE -ne 0) { throw "CleanTool.exe --version failed: $LASTEXITCODE" }
+            & "$pkgRoot\CleanTool.exe" selfcheck
+            if ($LASTEXITCODE -ne 0) { throw "CleanTool.exe selfcheck failed: $LASTEXITCODE" }
+            & "$pkgRoot\CleanTool.exe" verify-install
+            if ($LASTEXITCODE -ne 0) { throw "CleanTool.exe verify-install failed: $LASTEXITCODE" }
+
+            $env:CLEANTOOL_HOME = "$pkgRoot\_internal"
+            $env:CLEANTOOL_PACKAGED = "1"
+            $viRaw = & "$pkgRoot\_internal\python.exe" "$pkgRoot\_internal\main.py" verify-install --json
+            if ($LASTEXITCODE -ne 0) { throw "bundled verify-install --json failed: $LASTEXITCODE" }
+            $vi = $viRaw | ConvertFrom-Json
+            Write-Host "verify-install: integrity_ok=$($vi.integrity_ok) sums_present=$($vi.sums_present) checked=$($vi.checked_files) mismatches=$($vi.mismatch_count) signed_valid=$($vi.signed_valid)"
+            if (-not $vi.integrity_ok -or -not $vi.sums_present -or $vi.mismatch_count -ne 0 -or $vi.checked_files -lt 1000) {
+              throw "verify-install check failed: $viRaw"
+            }
+            if ("${{ needs.sign-with-signpath.result }}" -eq "success" -and -not $vi.signed_valid) {
+              throw "Expected signed_valid=true when SignPath signing succeeded"
+            }
+          } finally {
+            $env:PATH = $oldPath
+            $env:USERPROFILE = $oldUp
+            $env:LOCALAPPDATA = $oldLocal
+            $env:APPDATA = $oldApp
+            Remove-Item Env:CLEANTOOL_HOME -ErrorAction SilentlyContinue
+            Remove-Item Env:CLEANTOOL_PACKAGED -ErrorAction SilentlyContinue
+          }
+
+      - name: Upload final verified release artifacts
         uses: actions/upload-artifact@v4
         with:
           name: cleantool-win64-release
           path: |
             release/CleanTool-*-embed-win64.zip
             release/CleanTool-*-embed-win64.zip.sha256
-            release/CleanTool-*-embed-win64/SHA256SUMS.txt
             release/latest.json
+          retention-days: 14
 
-      - name: Publish GitHub Release (on v* tags)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publish GitHub Release (only on release-* tags)
+        if: startsWith(github.ref, 'refs/tags/release-')
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
           files: |
             release/CleanTool-*-embed-win64.zip
             release/CleanTool-*-embed-win64.zip.sha256
-            release/CleanTool-*-embed-win64/SHA256SUMS.txt
-            release/latest.json

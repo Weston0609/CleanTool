@@ -15,7 +15,9 @@
 
 ---
 
-# C 盘清理助手（CleanTool 1.6.1）
+# C 盘清理助手（CleanTool）
+
+[English README](README.en.md) | [MIT License](LICENSE) | [代码签名政策 (Code Signing)](CODE_SIGNING.md) | [安全政策 (Security)](SECURITY.md) | [隐私说明 (Privacy)](docs/PRIVACY.md)
 
 > 免费开源、纯本地离线、面向普通用户的 Windows C 盘清理工具：**未知 ≠ 可删；未知 = 保护。**
 
@@ -51,9 +53,9 @@
   2. 打开软件后进入 **「设置与说明 → 版本与更新」**，点击 **「校验安装包完整性与签名」**，即可一键核对程序目录下全部 1,400+ 个文件的 `SHA256SUMS.txt` 哈希值，确认是从官方开源渠道获取的原版、未被二次打包或篡改。
 
 ### 3. 给开源维护者：零成本发布、更新与免费签名方案
-- **自动打包与持续更新**：仓库已内置 [.github/workflows/release.yml](.github/workflows/release.yml)。推送版本标签（例如 `git tag v1.6.0-p4 && git push origin v1.6.0-p4`）即可自动运行全部测试、编译 `CleanTool.exe` 便携包、生成 `SHA256SUMS.txt` 和标准更新清单 `latest.json` 并发布到 GitHub Releases。
+- **自动打包与持续更新**：仓库已内置 [.github/workflows/release.yml](.github/workflows/release.yml)（MIT 开源许可）。推送正式发布标签（例如 `git tag release-1.6.2 && git push origin release-1.6.2`）或手动触发 `workflow_dispatch` 即可在 GitHub-hosted `windows-latest` 上自动运行全部单元测试与规则自检、编译 `CleanTool.exe` 便携包、生成 `SHA256SUMS.txt`、`.zip.sha256` 和 `latest.json`，并执行干净环境验包。
 - **用户手动检查更新**：用户在软件 **「设置与说明 → 版本与更新」** 填入 GitHub Releases 的 `latest.json`（`https://...`）即可手动检查更新并做 SHA-256 校验下载，默认绝不后台联网。
-- **免费开源代码签名**：公开开源后可申请 [SignPath Foundation](https://signpath.org/) 免费开源 Windows 代码签名，或将证书以 Secret（`CLEANTOOL_SIGN_PFX_B64` / `CLEANTOOL_SIGN_PASSWORD`）接入工作流实现自动签名；详尽步骤见 [docs/OPEN_SOURCE_RELEASE.md](docs/OPEN_SOURCE_RELEASE.md)。
+- **免费开源代码签名（零私钥托管）**：项目已按 [SignPath Foundation](https://signpath.org/) 规范准备了 [CODE_SIGNING.md](CODE_SIGNING.md) 与云端 HSM 对接流程，严格限制仅签发自有原生产物 `CleanTool.exe`，绝不保存 `.pfx` 私钥，也不重签任何上游第三方二进制；详尽说明见 [CODE_SIGNING.md](CODE_SIGNING.md) 与 [docs/OPEN_SOURCE_RELEASE.md](docs/OPEN_SOURCE_RELEASE.md)。
 
 ---
 

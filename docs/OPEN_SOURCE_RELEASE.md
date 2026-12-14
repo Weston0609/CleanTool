@@ -9,9 +9,21 @@ CleanTool 面向免费开源分发，不要求作者购买商业签名证书即�
 ```powershell
 $env:PYTHONDONTWRITEBYTECODE='1'
 python tools\build_embeddable.py --release `
-  --download-url "https://github.com/<你的用户名>/<仓库名>/releases/download/v1.6.0-p4/CleanTool-1.6.0-p4-embed-win64.zip" `
-  --release-page-url "https://github.com/<你的用户名>/<仓库名>/releases/tag/v1.6.0-p4" `
-  --notes "极简 4 区界面，新增版本检查与安装包完整性校验"
+  --download-url "https://github.com/Weston0609/CleanTool/releases/download/release-1.6.2/CleanTool-1.6.2-embed-win64.zip" `
+  --release-page-url "https://github.com/Weston0609/CleanTool/releases/tag/release-1.6.2" `
+  --notes "CleanTool 1.6.2 开源便携版（MIT 许可，完善签名准备与云端 CI 构建）"
+```
+
+两阶段构建（供 GitHub Actions + SignPath 云端 HSM 签名流水线使用）：
+
+```powershell
+# 阶段 1：构建未签名目录与 CleanTool.exe（暂不生成最终 SHA256SUMS.txt 与 ZIP）
+python tools\build_embeddable.py --release --prepare-only
+
+# （此处由 SignPath 云端 HSM 仅对 CleanTool.exe 签名并做双重验签）
+
+# 阶段 2：在签名与验签通过后，重算 SHA256SUMS.txt、生成最终 ZIP、.zip.sha256 与 latest.json
+python tools\build_embeddable.py --release --finalize-dir release\CleanTool-1.6.2-embed-win64
 ```
 
 ## 2. 持续更新接口（零服务器成本）
@@ -22,15 +34,16 @@ python tools\build_embeddable.py --release `
 - **强制防篡改校验**：下载新版本压缩包时流式校验 `package_sha256`，哈希不匹配自动丢弃临时文件，且绝不静默替换正在运行的程序。
 - **离线也可用**：支持直接选择本地 `latest.json` 文件进行离线版本与灰度核验。
 
-## 3. 开源免付费验证与数字签名方案
+## 3. 开源免付费验证与数字签名方案（严守只签自有二进制红线）
 
 1. **全量文件 SHA-256 完整性校验（默认内置，零成本）**：
    - 每个便携包内置 `SHA256SUMS.txt`，覆盖全部 1,400+ 个文件。
-   - 用户可在软件内点击 **「校验安装包完整性与签名」** 或运行 `CleanTool.bat verify-install`，一键确认程序文件未被二次打包或篡改。
-2. **接入免费开源代码签名（可选）**：
-   - 开源项目可申请 [SignPath Foundation](https://signpath.org/) 免费开源 Windows 代码签名证书，或使用自己的 `.pfx` / 本机证书指纹。
-   - 拿到证书后，打包时只需追加 `--sign --pfx <证书路径>`（密码通过环境变量 `CLEANTOOL_SIGN_PASSWORD` 传入，禁止硬编码进代码）或 `--sign --thumbprint <SHA1指纹>`，构建脚本会自动签名、重算 `SHA256SUMS.txt` 并在 `latest.json` 中标记 `"signed": true`。
+   - 用户可在软件内点击 **「校验安装包完整性与签名」** 或运行 `CleanTool.exe verify-install`，一键确认程序文件未被二次打包或篡改。
+2. **接入 SignPath Foundation 免费开源代码签名（零私钥托管）**：
+   - 详见仓库根目录 [CODE_SIGNING.md](../CODE_SIGNING.md)。
+   - **严格签名范围**：仅对本项目自有源码编译生成的 **`CleanTool.exe`** 进行 Authenticode 签名；绝不对 `_internal/` 中的 CPython 官方运行时（Python Software Foundation 签名）、Microsoft VC++ 运行库（Microsoft 签名）或第三方 Tcl/Tk DLL 重签。
+   - **零私钥原则**：仓库与 CI 均不存储 `.pfx` 或私钥文件；正式签名通过 GitHub Actions + `signpath/github-action-submit-signing-request@v3` 提交至 SignPath 云端 HSM 完成，并在签名后强制重新生成 `SHA256SUMS.txt` 与最终 `.zip.sha256`。
 3. **独立验签命令**：
    ```powershell
-   python tools\sign_release.py release\CleanTool-1.6.0-p4-embed-win64
+   python tools\sign_release.py release\CleanTool-1.6.2-embed-win64
    ```

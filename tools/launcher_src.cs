@@ -11,8 +11,8 @@ using System.Windows.Forms;
 [assembly: AssemblyDescription("C 盘清理助手 — 简单、安全、可找回的 C 盘空间管理工具")]
 [assembly: AssemblyProduct("C盘清理助手 (CleanTool)")]
 [assembly: AssemblyCompany("CleanTool Open Source")]
-[assembly: AssemblyVersion("1.6.0.4")]
-[assembly: AssemblyFileVersion("1.6.0.4")]
+[assembly: AssemblyVersion("1.6.2.0")]
+[assembly: AssemblyFileVersion("1.6.2.0")]
 
 internal static class CleanToolLauncher
 {

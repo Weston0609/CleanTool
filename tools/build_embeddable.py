@@ -107,13 +107,15 @@ def copy_file(source: Path, target: Path) -> None:
     shutil.copy2(source, target)
 
 
-def copy_tree(source: Path, target: Path) -> None:
+def copy_tree(
+    source: Path, target: Path, *, extra_ignore: tuple[str, ...] = ()
+) -> None:
     if not source.is_dir():
         raise SystemExit(f"missing build input: {source}")
     shutil.copytree(
         source,
         target,
-        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"),
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", *extra_ignore),
     )
 
 
@@ -211,6 +213,9 @@ def copy_project(support_doc: Path, *, release: bool = False) -> None:
         privacy_doc = ROOT / "docs" / "PRIVACY.md"
         if privacy_doc.is_file():
             copy_file(privacy_doc, STAGE / "PRIVACY.md")
+        license_doc = ROOT / "LICENSE"
+        if license_doc.is_file():
+            copy_file(license_doc, STAGE / "LICENSE")
     else:
         for source, target in DOC_FILES.items():
             copy_file(ROOT / source, STAGE / target)
@@ -269,7 +274,9 @@ def install_tk(*, verify: bool = True) -> bool:
     copy_tree(sources["tkinter"], STAGE / "tkinter")
     for key in ("_tkinter", "tcl86t", "tk86t", "zlib1"):
         copy_file(sources[key], STAGE / sources[key].name)
-    copy_tree(sources["tcl"], STAGE / "tcl")
+    # Exclude Tcl build-time nmake helper binaries (e.g. x86_64-w64-mingw32-nmakehlp.exe)
+    # that are never needed at runtime by Tkinter.
+    copy_tree(sources["tcl"], STAGE / "tcl", extra_ignore=("nmake", "*nmakehlp*.exe"))
     if not verify:
         return True
     result = run_stage(
@@ -346,6 +353,12 @@ def compile_native_launcher(output_exe: Path, icon_path: Path) -> Path:
     src = ROOT / "tools" / "launcher_src.cs"
     if not src.is_file():
         raise SystemExit(f"missing launcher source: {src}")
+    src_text = src.read_text(encoding="utf-8")
+    expected_prefix = ".".join(TOOL_VERSION.split("-")[0].split(".")[:3]) + "."
+    if f'AssemblyVersion("{expected_prefix}' not in src_text or f'AssemblyFileVersion("{expected_prefix}' not in src_text:
+        raise SystemExit(
+            f"launcher_src.cs AssemblyVersion/AssemblyFileVersion must match TOOL_VERSION ({TOOL_VERSION})"
+        )
     output_exe.parent.mkdir(parents=True, exist_ok=True)
     cmd = [
         str(csc),
@@ -677,11 +690,114 @@ def main(argv: list[str] | None = None) -> int:
         default="http://timestamp.digicert.com",
         help="RFC-3161 timestamp server URL when --sign is enabled",
     )
+    parser.add_argument(
+        "--prepare-only",
+        action="store_true",
+        help="prepare release dir and compile CleanTool.exe without writing final SHA256SUMS/zip",
+    )
+    parser.add_argument(
+        "--finalize-dir",
+        type=Path,
+        default=None,
+        help="finalize an already prepared (and optionally externally signed) release dir into SHA256SUMS + zip + latest.json",
+    )
+    parser.add_argument(
+        "--require-signed",
+        action="store_true",
+        help="fail-closed if CleanTool.exe does not carry a valid Authenticode signature during finalization",
+    )
+    parser.add_argument(
+        "--require-signer",
+        default="",
+        help="fail-closed if CleanTool.exe signer subject does not contain this substring",
+    )
     parser.add_argument("--channel", default="stable", choices=["stable", "beta", "canary"])
     parser.add_argument("--download-url", default="", help="optional HTTPS zip URL for latest.json")
     parser.add_argument("--release-page-url", default="", help="optional HTTPS release page URL for latest.json")
     parser.add_argument("--notes", default="", help="optional release notes text for latest.json")
     args = parser.parse_args(argv)
+
+    if args.finalize_dir is not None:
+        final_dir = args.finalize_dir.resolve()
+        if not final_dir.is_dir():
+            print(f"finalize directory not found: {final_dir}", file=sys.stderr)
+            return 2
+        from tools.sign_release import (
+            discover_all_pe_files,
+            discover_own_signable_files,
+            verify_authenticode,
+        )
+
+        own_files = discover_own_signable_files(final_dir)
+        if not own_files:
+            raise SystemExit(f"missing CleanTool.exe in finalize directory: {final_dir}")
+        own_checks = verify_authenticode(own_files)
+        own_valid = [c for c in own_checks if c.get("status") == "Valid"]
+        signed = len(own_valid) == len(own_files)
+        signer_name = own_valid[0].get("signer", "") if own_valid else ""
+        if args.require_signed and not signed:
+            raise SystemExit(f"CleanTool.exe signature required but invalid: {own_checks}")
+        if args.require_signer and (not signed or args.require_signer not in signer_name):
+            raise SystemExit(
+                f"CleanTool.exe signer mismatch: expected {args.require_signer!r}, got {signer_name!r}"
+            )
+        all_pe = discover_all_pe_files(final_dir)
+        upstream_pe = [p for p in all_pe if p.resolve() not in {o.resolve() for o in own_files}]
+        upstream_checks = verify_authenticode(upstream_pe)
+        corrupted = [c for c in upstream_checks if c.get("status") not in ("Valid", "NotSigned")]
+        if corrupted:
+            raise SystemExit(f"corrupted upstream signature(s) detected: {corrupted}")
+
+        signing_note = (
+            f"已使用 Authenticode 签名自有启动器 CleanTool.exe（签名者：{signer_name}），上游官方运行时签名保持原样。"
+            if signed
+            else "开源便携版未附带商业代码签名证书；可通过 SHA256SUMS.txt 校验全部文件完整性。"
+        )
+        sums = write_sha256sums(final_dir)
+        archive = make_zip(final_dir)
+        archive_hash = sha256_file(archive)
+        sidecar = RELEASE_DIR / f"{archive.name}.sha256"
+        write_text(sidecar, f"{archive_hash}  {archive.name}\n")
+
+        from cleantool.updater import build_latest_manifest
+
+        latest_manifest = build_latest_manifest(
+            version=TOOL_VERSION,
+            package_filename=archive.name,
+            package_sha256=archive_hash,
+            channel=args.channel,
+            download_url=args.download_url,
+            release_page_url=args.release_page_url,
+            notes=args.notes or f"CleanTool {TOOL_VERSION} 便携发布版",
+            signed=signed,
+            signer=signer_name,
+        )
+        latest_path = RELEASE_DIR / "latest.json"
+        write_text(latest_path, json.dumps(latest_manifest, ensure_ascii=False, indent=2) + "\n")
+
+        summary = {
+            "schema": "cleantool.p2.embed_build.v1",
+            "tool_version": TOOL_VERSION,
+            "built_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "python_version": PYTHON_VERSION,
+            "python_embed": PYTHON_EMBED_NAME,
+            "folder": str(final_dir),
+            "zip": str(archive),
+            "zip_sha256": archive_hash,
+            "sha256sums": str(sums),
+            "latest_manifest": str(latest_path),
+            "signed": signed,
+            "signer": signer_name,
+            "signing_note": signing_note,
+            "finalized_from_dir": True,
+            "deleted_anything": False,
+        }
+        write_text(
+            RELEASE_DIR / f"{FINAL_NAME}.embed-build.json",
+            json.dumps(summary, ensure_ascii=False, indent=2) + "\n",
+        )
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+        return 0
 
     support_default = RELEASE_SUPPORT_DOC if args.release else "docs/P2_4_SUPPORT.md"
     support_doc = args.support_doc or Path(support_default)
@@ -723,7 +839,7 @@ def main(argv: list[str] | None = None) -> int:
         internal_dir = FINAL_DIR / "_internal"
         shutil.move(str(STAGE), str(internal_dir))
         # Promote top-level human docs out of _internal so the root stays clean
-        for doc_name in ("README.txt", "SUPPORT.md", "PRIVACY.md"):
+        for doc_name in ("README.txt", "SUPPORT.md", "PRIVACY.md", "LICENSE"):
             src_doc = internal_dir / doc_name
             if src_doc.is_file():
                 shutil.move(str(src_doc), str(FINAL_DIR / doc_name))
@@ -736,6 +852,24 @@ def main(argv: list[str] | None = None) -> int:
     else:
         shutil.move(str(STAGE), str(FINAL_DIR))
 
+    if args.prepare_only:
+        summary = {
+            "schema": "cleantool.p2.embed_prepare.v1",
+            "tool_version": TOOL_VERSION,
+            "built_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "python_version": PYTHON_VERSION,
+            "python_embed": PYTHON_EMBED_NAME,
+            "python_embed_sha256": python_sha,
+            "gui_included": gui_included,
+            "folder": str(FINAL_DIR),
+            "launcher_exe": str(FINAL_DIR / "CleanTool.exe"),
+            "smoke": smoke_result,
+            "prepared_only": True,
+            "deleted_anything": False,
+        }
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+        return 0
+
     signed = False
     signer_name = ""
     signing_note = "开源便携版未附带商业代码签名证书；可通过 SHA256SUMS.txt 校验全部文件完整性。"
@@ -746,14 +880,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     thumbprint = args.thumbprint or os.environ.get("CLEANTOOL_SIGN_THUMBPRINT", "")
     if args.sign or pfx_path or thumbprint:
-        from tools.sign_release import discover_signable_files, sign_files, verify_authenticode
+        from tools.sign_release import discover_own_signable_files, sign_files, verify_authenticode
 
-        signable = discover_signable_files(FINAL_DIR)
+        signable = discover_own_signable_files(FINAL_DIR)
         sign_res = sign_files(
             signable,
             pfx=pfx_path,
             thumbprint=thumbprint or None,
             timestamp_url=args.timestamp,
+            release_dir=FINAL_DIR,
         )
         if not sign_res.get("ok"):
             raise SystemExit(f"code signing failed: {sign_res}")
@@ -762,9 +897,9 @@ def main(argv: list[str] | None = None) -> int:
         signed = bool(signable) and len(valid) == len(signable)
         signer_name = valid[0].get("signer", "") if valid else ""
         signing_note = (
-            f"已使用 Authenticode 签名全部 {len(valid)} 个可执行与脚本文件。"
+            f"已使用 Authenticode 签名自有启动器 CleanTool.exe（签名者：{signer_name}）。"
             if signed
-            else f"签名已完成但仅 {len(valid)}/{len(signable)} 个通过校验。"
+            else "自有启动器 CleanTool.exe 签名未通过校验。"
         )
 
     sums = write_sha256sums(FINAL_DIR)
