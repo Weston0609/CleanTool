@@ -56,8 +56,13 @@ jobs:
       - name: Run full unit test suite & rule selfcheck
         shell: pwsh
         run: |
-          python -m unittest discover -s tests
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $out = python -m unittest discover -s tests 2>&1 | Out-String
+          Write-Host $out
+          if ($LASTEXITCODE -ne 0) {
+            $summary = ($out -split "`r?`n" | Where-Object { $_ -match '^(FAIL|ERROR|AssertionError|File |Ran |FAILED|Traceback)' } | Select-Object -Last 25) -join ' || '
+            Write-Host "::error title=UnitTestFailure::$summary"
+            exit 1
+          }
           python main.py selfcheck
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
