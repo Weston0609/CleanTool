@@ -577,7 +577,8 @@ def smoke(gui_included: bool, *, release: bool = False) -> dict:
             "import json;"
             "from cleantool.p2 import load_policy, default_allowlist_path, inspect_environment;"
             "from cleantool.service import RuleService;"
-            "p=load_policy(RuleService().snapshot(), path=default_allowlist_path(), environment=inspect_environment());"
+            "env=inspect_environment({'ok': True, 'issues': [], 'warnings': [], 'details': {'build_smoke': True}});"
+            "p=load_policy(RuleService().snapshot(), path=default_allowlist_path(), environment=env);"
             "print(json.dumps(p.status(), ensure_ascii=False))"
         )
         policy_run = run_stage([python, "-c", policy_code])

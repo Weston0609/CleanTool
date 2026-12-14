@@ -2,6 +2,9 @@ name: Build, Verify & Release CleanTool
 
 on:
   push:
+    branches:
+      - "main"
+      - "feat/1.6.2-signing-prep"
     tags:
       - "release-*"
   workflow_dispatch:
@@ -94,7 +97,7 @@ jobs:
   # Zero private keys / PFX files ever exist in the repo, secrets, or runners.
   sign-with-signpath:
     needs: build-and-test
-    if: ${{ vars.SIGNPATH_ENABLED == 'true' }}
+    if: ${{ vars.SIGNPATH_ENABLED == 'true' && (startsWith(github.ref, 'refs/tags/release-') || github.event_name == 'workflow_dispatch') }}
     runs-on: windows-latest
     steps:
       - name: Submit CleanTool.exe to SignPath Foundation

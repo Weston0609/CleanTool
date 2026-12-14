@@ -64,17 +64,21 @@ class EngineTests(unittest.TestCase):
         self.assertFalse(verdict.deletable)
 
     def test_representative_paths(self) -> None:
+        import os
+
+        user_profile = os.environ.get("USERPROFILE", r"C:\Users\demo")
+        local_appdata = os.environ.get("LOCALAPPDATA", rf"{user_profile}\AppData\Local")
         probes = {
             r"C:\Windows\Temp\x.tmp": Tier.GREEN,
             r"C:\Windows\System32\kernel32.dll": Tier.RED,
             r"C:\Windows\WinSxS\x": Tier.RED,
-            r"C:\Users\13639\Documents\a.docx": Tier.RED,
-            r"C:\Users\13639\Downloads\a.exe": Tier.RED,
+            rf"{user_profile}\Documents\a.docx": Tier.RED,
+            rf"{user_profile}\Downloads\a.exe": Tier.RED,
             r"C:\Program Files\App\a.exe": Tier.RED,
             r"C:\ProgramData\Package Cache\x": Tier.RED,
             r"C:\Windows\SoftwareDistribution\Download\x.cab": Tier.YELLOW,
-            r"C:\Users\13639\AppData\Local\Google\Chrome\User Data\Default\Cache\x": Tier.GREEN,
-            r"C:\Users\13639\AppData\Local\SomeRandomApp\data.bin": Tier.UNKNOWN,
+            rf"{local_appdata}\Google\Chrome\User Data\Default\Cache\x": Tier.GREEN,
+            rf"{local_appdata}\SomeRandomApp\data.bin": Tier.UNKNOWN,
         }
         for path, expected in probes.items():
             self.assertEqual(ENGINE.classify(path).tier, expected, path)

@@ -70,6 +70,7 @@ class _FakeEnv:
 def _make(manager: str, **kwargs: object) -> tuple[StoreCacheService, _FakeEnv]:
     fake = _FakeEnv(manager)
     kwargs.setdefault("env", fake.env)
+    kwargs.setdefault("elevated", lambda: False)
     service = StoreCacheService(manager, **kwargs)  # type: ignore[arg-type]
     return service, fake
 

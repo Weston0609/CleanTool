@@ -85,17 +85,21 @@ def _build_env(td: Path):
         encoding="utf-8",
     )
 
-    service = ScanService(
-        rules=rules,
-        index_dir=str(td / "index"),
-        cache_path=str(td / "cache.json"),
-        quarantine_root=str(td / "quarantine"),
-        quarantine_yellow_root=str(td / "quarantine-yellow"),
-        p2_allowlist_path=str(allowlist),
-        settings_path=str(td / "settings.json"),
-        p4_state_dir=str(td / "p4"),
-        load_cache=False,
-    )
+    from unittest import mock
+
+    clean_env = {"ok": True, "issues": [], "warnings": [], "details": {"test": True}}
+    with mock.patch("cleantool.service.inspect_environment", return_value=clean_env):
+        service = ScanService(
+            rules=rules,
+            index_dir=str(td / "index"),
+            cache_path=str(td / "cache.json"),
+            quarantine_root=str(td / "quarantine"),
+            quarantine_yellow_root=str(td / "quarantine-yellow"),
+            p2_allowlist_path=str(allowlist),
+            settings_path=str(td / "settings.json"),
+            p4_state_dir=str(td / "p4"),
+            load_cache=False,
+        )
     return service, cache_dir, red_dir
 
 

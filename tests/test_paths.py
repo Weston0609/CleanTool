@@ -33,7 +33,8 @@ class PathTests(unittest.TestCase):
         self.assertEqual(classify(r"C:\Windows\TempX\x.tmp", RULES).tier, Tier.UNKNOWN)
 
     def test_unknown_is_protected(self) -> None:
-        verdict = classify(r"C:\Users\13639\AppData\Local\SomeRandomApp\data.bin", RULES)
+        local_appdata = os.environ.get("LOCALAPPDATA", r"C:\Users\demo\AppData\Local")
+        verdict = classify(rf"{local_appdata}\SomeRandomApp\data.bin", RULES)
         self.assertEqual(verdict.tier, Tier.UNKNOWN)
         self.assertFalse(verdict.deletable)
         self.assertFalse(verdict.auto_select)

@@ -313,7 +313,8 @@ class BatchCliTests(unittest.TestCase):
         from cleantool.cli import main
 
         buffer = io.StringIO()
-        target = r"C:\Users\13639\AppData\Local\CleanToolSmoke\unknown.tmp"
+        local_appdata = os.environ.get("LOCALAPPDATA", r"C:\Users\demo\AppData\Local")
+        target = rf"{local_appdata}\CleanToolSmoke\unknown.tmp"
         with contextlib.redirect_stdout(buffer):
             code = main(["quarantine-batch", "--path", target, "--json"])
         self.assertEqual(code, 1)

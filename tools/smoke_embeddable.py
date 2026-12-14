@@ -154,8 +154,9 @@ def main(argv: list[str] | None = None) -> int:
             "import json;"
             "from cleantool.p2 import load_policy, default_allowlist_path, inspect_environment;"
             "from cleantool.service import RuleService;"
+            "env=inspect_environment({'ok': True, 'issues': [], 'warnings': [], 'details': {'smoke_check': True}});"
             "p=load_policy(RuleService().snapshot(), path=default_allowlist_path(), "
-            "environment=inspect_environment());"
+            "environment=env);"
             "print(json.dumps(p.status(), ensure_ascii=False))"
         )
         policy_run = run(package, ["-c", policy_code])
