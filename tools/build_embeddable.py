@@ -95,6 +95,14 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _print_json(data: object) -> None:
+    text = json.dumps(data, ensure_ascii=False, indent=2)
+    try:
+        print(text)
+    except UnicodeEncodeError:
+        print(json.dumps(data, ensure_ascii=True, indent=2))
+
+
 def write_text(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8", newline="\n")
@@ -797,7 +805,7 @@ def main(argv: list[str] | None = None) -> int:
             RELEASE_DIR / f"{FINAL_NAME}.embed-build.json",
             json.dumps(summary, ensure_ascii=False, indent=2) + "\n",
         )
-        print(json.dumps(summary, ensure_ascii=False, indent=2))
+        _print_json(summary)
         return 0
 
     support_default = RELEASE_SUPPORT_DOC if args.release else "docs/P2_4_SUPPORT.md"
@@ -868,7 +876,7 @@ def main(argv: list[str] | None = None) -> int:
             "prepared_only": True,
             "deleted_anything": False,
         }
-        print(json.dumps(summary, ensure_ascii=False, indent=2))
+        _print_json(summary)
         return 0
 
     signed = False
@@ -948,7 +956,7 @@ def main(argv: list[str] | None = None) -> int:
         RELEASE_DIR / f"{FINAL_NAME}.embed-build.json",
         json.dumps(summary, ensure_ascii=False, indent=2) + "\n",
     )
-    print(json.dumps(summary, ensure_ascii=False, indent=2))
+    _print_json(summary)
     return 0
 
 

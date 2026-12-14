@@ -551,7 +551,7 @@ class SecurityRegression161Tests(unittest.TestCase):
                 "rr = Rule(id='R', tier=Tier.RED, pattern=td + '\\\\red_zone', match='subtree', "
                 "category='system', title='R', explain='R', why='R', auto_select=False, deletable=False, p0_actionable=False); "
                 "u = UserStashService(RuleService([rr, rg], green_rules=[rg]), root=td + '\\\\q_user'); "
-                "print(json.dumps(u.restore(eid), ensure_ascii=False))"
+                "print(json.dumps(u.restore(eid), ensure_ascii=True))"
             )
             p1 = subprocess.Popen([sys.executable, "-c", worker_code, str(td), eid], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             p2 = subprocess.Popen([sys.executable, "-c", worker_code, str(td), eid], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)

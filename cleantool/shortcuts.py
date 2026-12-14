@@ -119,23 +119,29 @@ def _create_shortcut_in_special_folder(
         "$cfg = [Console]::In.ReadToEnd() | ConvertFrom-Json; "
         "$dir = if ($cfg.override_dir) { $cfg.override_dir } "
         "else { [Environment]::GetFolderPath($cfg.special_folder) }; "
-        "if (-not $dir) { throw '无法定位目标文件夹'; } "
+        "if (-not $dir) { throw 'Cannot locate target folder'; } "
         "if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null; } "
         "$lnk = Join-Path $dir ($cfg.shortcut_name + '.lnk'); "
-        "$wsh = New-Object -ComObject WScript.Shell; "
-        "$sc = $wsh.CreateShortcut($lnk); "
-        "$sc.TargetPath = $cfg.target_path; "
-        "if ($cfg.arguments) { $sc.Arguments = $cfg.arguments; } "
-        "$sc.WorkingDirectory = $cfg.working_dir; "
-        "if ($cfg.icon_path) { $sc.IconLocation = $cfg.icon_path + ',0'; } "
-        "$sc.Description = $cfg.description; "
-        "$sc.Save(); "
+        "$tmpLnk = Join-Path $dir ('cleantool-sc-' + [Guid]::NewGuid().ToString('N') + '.lnk'); "
+        "try { "
+        "  $wsh = New-Object -ComObject WScript.Shell; "
+        "  $sc = $wsh.CreateShortcut($tmpLnk); "
+        "  $sc.TargetPath = $cfg.target_path; "
+        "  if ($cfg.arguments) { $sc.Arguments = $cfg.arguments; } "
+        "  $sc.WorkingDirectory = $cfg.working_dir; "
+        "  if ($cfg.icon_path) { $sc.IconLocation = $cfg.icon_path + ',0'; } "
+        "  $sc.Description = $cfg.description; "
+        "  $sc.Save(); "
+        "  Move-Item -LiteralPath $tmpLnk -Destination $lnk -Force; "
+        "} finally { "
+        "  if (Test-Path -LiteralPath $tmpLnk) { Remove-Item -LiteralPath $tmpLnk -Force -ErrorAction SilentlyContinue; } "
+        "} "
         "[pscustomobject]@{ ok=$true; path=$lnk; target=$cfg.target_path } | ConvertTo-Json -Compress"
     )
     try:
         completed = subprocess.run(
             [str(ps), "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script],
-            input=json.dumps(payload, ensure_ascii=False),
+            input=json.dumps(payload, ensure_ascii=True),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
