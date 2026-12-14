@@ -67,7 +67,7 @@ def _decode_output(value: object) -> str:
     if not isinstance(value, (bytes, bytearray)):
         return str(value)
     data = bytes(value)
-    encodings = ["utf-8", locale.getpreferredencoding(False), "mbcs"]
+    encodings = ["utf-8", "gb18030", locale.getpreferredencoding(False)]
     seen: set[str] = set()
     for encoding in encodings:
         key = encoding.lower()
