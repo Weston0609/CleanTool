@@ -222,8 +222,13 @@ jobs:
               $finArgs += @("--require-signer", "SignPath Foundation")
             }
           }
-          python @finArgs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $finOut = python @finArgs 2>&1 | Out-String
+          Write-Host $finOut
+          if ($LASTEXITCODE -ne 0) {
+            $errLine = ($finOut -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 15) -join ' || '
+            Write-Host "::error title=FinalizeError::$errLine"
+            exit 1
+          }
 
       - name: Clean-environment packaged EXE, SHA-256 & smoke verification
         shell: pwsh
@@ -246,8 +251,13 @@ jobs:
           $pkgRoot = Join-Path $extractDir "CleanTool-$ver-embed-win64"
 
           # Verify built-in smoke suite on extracted _internal
-          python tools/smoke_embeddable.py --dir "$pkgRoot\_internal"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $smokeOut = python tools/smoke_embeddable.py --dir "$pkgRoot\_internal" 2>&1 | Out-String
+          Write-Host $smokeOut
+          if ($LASTEXITCODE -ne 0) {
+            $errLine = ($smokeOut -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 15) -join ' || '
+            Write-Host "::error title=SmokeError::$errLine"
+            exit 1
+          }
 
           # Run CleanTool.exe & bundled runtime with stripped PATH (no external Python)
           $oldPath = $env:PATH
