@@ -130,6 +130,7 @@ def verify_authenticode(files: list[Path]) -> list[dict[str, Any]]:
         "}; "
         "$out | ConvertTo-Json -Compress"
     )
+    ps_env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
     completed = subprocess.run(
         [str(ps), "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script],
         input="\n".join(str(f) for f in files),
@@ -138,6 +139,7 @@ def verify_authenticode(files: list[Path]) -> list[dict[str, Any]]:
         text=True,
         encoding="utf-8",
         errors="replace",
+        env=ps_env,
         timeout=120,
         check=False,
     )

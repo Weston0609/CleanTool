@@ -478,6 +478,7 @@ def _probe_authenticode_single(target: Path) -> dict[str, str]:
         "| ConvertTo-Json -Compress"
     )
     try:
+        ps_env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
         completed = subprocess.run(
             [str(ps), "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script],
             input=str(target) + "\n",
@@ -486,6 +487,7 @@ def _probe_authenticode_single(target: Path) -> dict[str, str]:
             text=True,
             encoding="utf-8",
             errors="replace",
+            env=ps_env,
             timeout=15,
             check=False,
         )
