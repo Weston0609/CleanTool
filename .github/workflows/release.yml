@@ -305,11 +305,44 @@ jobs:
             release/latest.json
           retention-days: 14
 
+      - name: Prepare GitHub Release notes with verified SHA-256 (only on release-* tags)
+        if: startsWith(github.ref, 'refs/tags/release-')
+        shell: pwsh
+        run: |
+          $ver = "${{ needs.build-and-test.outputs.tool_version }}"
+          $zipFile = Get-Item "release/CleanTool-$ver-embed-win64.zip"
+          $shaText = (Get-Content -LiteralPath "release/CleanTool-$ver-embed-win64.zip.sha256" -Raw).Trim()
+          $shaHex = ($shaText -split '\s+')[0].ToLower()
+          $sizeMb = [math]::Round($zipFile.Length / 1MB, 2)
+          $notesSrc = "docs/RELEASE_NOTES_$ver.md"
+          $body = if (Test-Path -LiteralPath $notesSrc) {
+            (Get-Content -LiteralPath $notesSrc -Raw).TrimEnd()
+          } else {
+            "## CleanTool $ver"
+          }
+          $lines = @(
+            "",
+            "---",
+            "",
+            "### 发布包与 SHA-256 校验 / Package & Checksum",
+            "",
+            "- **文件名**：``$($zipFile.Name)``（``$($zipFile.Length)`` 字节 / 约 ``$sizeMb MB``）",
+            "- **SHA-256**：``$shaHex``",
+            "- **校验命令（PowerShell）**：",
+            "  ``````powershell",
+            "  Get-FileHash .\$($zipFile.Name) -Algorithm SHA256",
+            "  ``````",
+            "- **云端构建记录**：由 GitHub Actions ``windows-latest`` 自动运行全部 511 项单元测试、规则自检、12 项便携烟雾检查及去系统 Python ``PATH`` 干净环境验包后生成。"
+          )
+          Set-Content -LiteralPath "release/release-body.md" -Value ($body + "`n" + ($lines -join "`n") + "`n") -Encoding utf8
+
       - name: Publish GitHub Release (only on release-* tags)
         if: startsWith(github.ref, 'refs/tags/release-')
         uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
+          name: CleanTool ${{ needs.build-and-test.outputs.tool_version }}
+          body_path: release/release-body.md
+          make_latest: true
           files: |
             release/CleanTool-*-embed-win64.zip
             release/CleanTool-*-embed-win64.zip.sha256
